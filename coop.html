@@ -321,12 +321,25 @@ function declineCoopInvite() {
 }
 
 var _mmInterval = null;
+var _invitedFriendId = null;
+
 function cancelRandomMatchmaking() {
   if (_mmInterval) { clearInterval(_mmInterval); _mmInterval = null; }
   if (window.PlatformAuth && window.PlatformAuth.setSearchingCoop) window.PlatformAuth.setSearchingCoop(false);
+  if (window.PlatformAuth && window.PlatformAuth.sendNet) window.PlatformAuth.sendNet({ type: 'coop_queue_cancel' });
   var status = byId('coopMatchmakingStatus');
-  if (status) status.innerHTML = '';
+  if (status) { status.innerHTML = ''; status.style.display = 'none'; }
 }
+
+function cancelCoopInvite() {
+  if (_invitedFriendId && window.PlatformAuth && window.PlatformAuth.sendNet) {
+    window.PlatformAuth.sendNet({ type: 'coop_invite_cancel', friendId: _invitedFriendId });
+  }
+  _invitedFriendId = null;
+  var status = byId('coopMatchmakingStatus');
+  if (status) { status.innerHTML = ''; status.style.display = 'none'; }
+}
+
 function startRandomMatchmaking() {
   if (!guardCoopAuth()) return;
   cancelRandomMatchmaking();
@@ -334,11 +347,11 @@ function startRandomMatchmaking() {
   if (window.PlatformAuth.sendNet) window.PlatformAuth.sendNet({ type: 'coop_queue_random' });
   var status = byId('coopMatchmakingStatus');
   var left = 15;
-  function renderSearchState() {
-    if (!status) return;
+  if (status) {
+    status.style.display = 'flex';
     status.innerHTML =
       '<div class="coop-empty-state">' +
-        '<b>Ищем активного игрока онлайн… (' + left + ' сек)</b>' +
+        '<b>Ищем активного игрока онлайн… (<span id="mmCountdown">15</span> сек)</b>' +
         '<p>Мы подбираем реального соперника, который тоже нажал «Найти соперника».</p>' +
         '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px">' +
           '<button class="primary" type="button" onclick="startBotMatch()">Играть с ботом</button>' +
@@ -346,17 +359,14 @@ function startRandomMatchmaking() {
         '</div>' +
       '</div>';
   }
-  renderSearchState();
   _mmInterval = setInterval(function() {
-    var opp = window.PlatformAuth.findRandomCoopOpponent();
-    if (opp) {
-      cancelRandomMatchmaking();
-      beginCoopMatch(opp);
-      return;
-    }
     left -= 1;
+    var cd = byId('mmCountdown');
+    if (cd) cd.textContent = String(Math.max(0, left));
     if (left <= 0) {
-      cancelRandomMatchmaking();
+      if (_mmInterval) { clearInterval(_mmInterval); _mmInterval = null; }
+      if (window.PlatformAuth && window.PlatformAuth.setSearchingCoop) window.PlatformAuth.setSearchingCoop(false);
+      if (window.PlatformAuth && window.PlatformAuth.sendNet) window.PlatformAuth.sendNet({ type: 'coop_queue_cancel' });
       if (status) {
         status.innerHTML =
           '<div class="coop-empty-state">' +
@@ -368,9 +378,7 @@ function startRandomMatchmaking() {
             '</div>' +
           '</div>';
       }
-      return;
     }
-    renderSearchState();
   }, 1000);
 }
 
@@ -392,8 +400,96 @@ function openFriendsMatchPicker() {
 }
 
 function inviteFriendToCoop(fid) {
+  _invitedFriendId = fid;
   var res = window.PlatformAuth.sendCoopInvite(fid);
-  byId('coopMatchmakingStatus').textContent = res.ok ? ('Приглашение отправлено игроку ' + res.target.nickname + '. Ожидаем ответ...') : res.error;
+  if (window.PlatformAuth.sendNet) window.PlatformAuth.sendNet({ type: 'coop_invite', friendId: fid });
+  var status = byId('coopMatchmakingStatus');
+  var targetNick = (res && res.target && res.target.nickname) ? res.target.nickname : 'игроку';
+  if (status) {
+    status.style.display = 'flex';
+    status.innerHTML =
+      '<div class="coop-empty-state">' +
+        '<b>Приглашение отправлено игроку ' + escapeHTML(targetNick) + '</b>' +
+        '<p>Ожидаем, пока друг примет приглашение…</p>' +
+        '<div style="display:flex;gap:10px;justify-content:center;margin-top:12px">' +
+          '<button class="secondary" type="button" onclick="cancelCoopInvite()">Отменить приглашение</button>' +
+        '</div>' +
+      '</div>';
+  }
+}
+
+function showIncomingCoopInvite(fromId, fromNick) {
+  var status = byId('coopMatchmakingStatus');
+  if (!status) return;
+  status.style.display = 'flex';
+  status.innerHTML =
+    '<div class="coop-empty-state">' +
+      '<b>Вас зовёт ' + escapeHTML(fromNick || 'Игрок') + ' в кооперативный режим</b>' +
+      '<p>Сыграйте матч до 10 побед в реальном времени!</p>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">' +
+        '<button class="primary" type="button" onclick="respondIncomingInvite(\'' + fromId + '\', true)">Принять приглашение</button>' +
+        '<button class="secondary" type="button" onclick="respondIncomingInvite(\'' + fromId + '\', false)">Отклонить</button>' +
+      '</div>' +
+    '</div>';
+}
+
+function respondIncomingInvite(fromId, accept) {
+  if (window.PlatformAuth && window.PlatformAuth.sendNet) {
+    window.PlatformAuth.sendNet({ type: 'coop_invite_response', fromId: fromId, accept: !!accept });
+  }
+  var status = byId('coopMatchmakingStatus');
+  if (status) { status.innerHTML = ''; status.style.display = 'none'; }
+}
+
+if (window.PlatformAuth && window.PlatformAuth.onNet) {
+  window.PlatformAuth.onNet('coop_invite', function(msg) {
+    showIncomingCoopInvite(msg.fromId, msg.fromNick);
+  });
+  window.PlatformAuth.onNet('coop_invite_err', function(msg) {
+    var status = byId('coopMatchmakingStatus');
+    if (status) {
+      status.style.display = 'flex';
+      status.innerHTML =
+        '<div class="coop-empty-state">' +
+          '<b>Не удалось пригласить</b>' +
+          '<p>' + escapeHTML(msg.error || 'Друг сейчас не в сети.') + '</p>' +
+          '<button class="secondary" type="button" onclick="cancelCoopInvite()">Закрыть</button>' +
+        '</div>';
+    }
+  });
+  window.PlatformAuth.onNet('coop_invite_declined', function(msg) {
+    var status = byId('coopMatchmakingStatus');
+    if (status) {
+      status.style.display = 'flex';
+      status.innerHTML =
+        '<div class="coop-empty-state">' +
+          '<b>' + escapeHTML(msg.byNick || 'Друг') + ' отклонил приглашение</b>' +
+          '<button class="secondary" type="button" onclick="cancelCoopInvite()" style="margin-top:10px">Закрыть</button>' +
+        '</div>';
+    }
+  });
+  window.PlatformAuth.onNet('coop_invite_cancelled', function() {
+    var status = byId('coopMatchmakingStatus');
+    if (status) { status.innerHTML = ''; status.style.display = 'none'; }
+  });
+  window.PlatformAuth.onNet('coop_start', function(msg) {
+    cancelRandomMatchmaking();
+    _invitedFriendId = null;
+    coopState.matchId = msg.matchId;
+    coopState.isOnline = true;
+    beginCoopMatch({ id: msg.opponent.id, nickname: msg.opponent.nickname, isBot: false });
+  });
+  window.PlatformAuth.onNet('coop_opponent_left', function(msg) {
+    var status = byId('coopMatchmakingStatus');
+    if (status) {
+      status.style.display = 'flex';
+      status.innerHTML =
+        '<div class="coop-empty-state">' +
+          '<b>' + escapeHTML(msg.nick || 'Соперник') + ' покинул матч</b>' +
+          '<button class="primary" type="button" onclick="location.reload()" style="margin-top:10px">В лобби</button>' +
+        '</div>';
+    }
+  });
 }
 
 function beginCoopMatch(opp) {

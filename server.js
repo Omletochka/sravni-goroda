@@ -119,8 +119,16 @@ function findClientByUserId(uid) {
 }
 
 function publicLeaderboard() {
-  return db.users
-    .slice()
+  const byNick = new Map();
+  for (const u of db.users) {
+    if (!u || !u.nickname) continue;
+    const k = String(u.nickname).trim().toLowerCase();
+    const prev = byNick.get(k);
+    if (!prev || (u.bestDuelStreak || 0) > (prev.bestDuelStreak || 0)) {
+      byNick.set(k, u);
+    }
+  }
+  return Array.from(byNick.values())
     .sort((a, b) => (b.bestDuelStreak || 0) - (a.bestDuelStreak || 0))
     .slice(0, 10)
     .map(u => ({ id: u.id, nickname: u.nickname, bestDuelStreak: u.bestDuelStreak || 0 }));
@@ -322,6 +330,12 @@ function handleMessage(client, msg) {
         }
       }, 15000);
     }
+  } else if (msg.type === 'coop_queue_cancel') {
+    const qIdx = queueRandom.indexOf(client.id);
+    if (qIdx !== -1) queueRandom.splice(qIdx, 1);
+  } else if (msg.type === 'coop_invite_cancel') {
+    const target = findClientByUserId(msg.friendId);
+    if (target) sendWS(target, { type: 'coop_invite_cancelled', fromId: client.userId });
   } else if (msg.type === 'coop_invite') {
     const me = db.users.find(x => x.id === client.userId);
     const target = findClientByUserId(msg.friendId);

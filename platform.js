@@ -59,6 +59,24 @@
       var demoIds = ['u_roma','u_masha','u_atlas','u_compass','u_meridian','u_delta'];
       var before = p.users.length;
       p.users = p.users.filter(function(u) { return demoIds.indexOf(u.id) === -1 && u.provider !== 'google'; });
+      // Deduplicate by lowercase nickname, keeping highest streak
+      var seenNick = {};
+      var deduped = [];
+      for (var di = 0; di < p.users.length; di++) {
+        var du = p.users[di];
+        var dk = String(du.nickname || '').trim().toLowerCase();
+        if (!dk) continue;
+        if (seenNick[dk] === undefined) {
+          seenNick[dk] = deduped.length;
+          deduped.push(du);
+        } else {
+          var prev = deduped[seenNick[dk]];
+          if ((du.bestDuelStreak || 0) > (prev.bestDuelStreak || 0)) {
+            deduped[seenNick[dk]] = du;
+          }
+        }
+      }
+      if (deduped.length !== p.users.length) { p.users = deduped; saveState(p); }
       if (p.users.length !== before) saveState(p);
       return p;
     } catch (e) { return seedState(); }
@@ -265,7 +283,18 @@
 
   function getLeaderboardTop10() {
     var st = loadState();
-    return st.users.slice().sort(function(a, b) { return (b.bestDuelStreak || 0) - (a.bestDuelStreak || 0); }).slice(0, 10);
+    var byNick = {};
+    for (var i = 0; i < st.users.length; i++) {
+      var u = st.users[i];
+      if (!u || !u.nickname) continue;
+      var k = String(u.nickname).trim().toLowerCase();
+      if (!byNick[k] || (u.bestDuelStreak || 0) > (byNick[k].bestDuelStreak || 0)) {
+        byNick[k] = u;
+      }
+    }
+    return Object.keys(byNick).map(function(k) { return byNick[k]; })
+      .sort(function(a, b) { return (b.bestDuelStreak || 0) - (a.bestDuelStreak || 0); })
+      .slice(0, 10);
   }
 
   function setSearchingCoop(flag) {
