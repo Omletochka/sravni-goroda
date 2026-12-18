@@ -55,6 +55,14 @@
       </div>
       <div id="coopMatchmakingStatus" class="toast-msg coop-matchmaking-overlay" aria-live="polite"></div>
       <div id="coopFriendPicker" style="margin-top:12px"></div>
+      <div class="coop-card" id="coopOnlinePanel" style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+          <h3 style="margin:0;font-size:16px">🟢 Активные игроки онлайн</h3>
+          <span class="note" id="coopOnlineCount">0 в сети</span>
+        </div>
+        <div id="coopOnlineList"></div>
+      </div>
+
     </div>
 
     <div class="coop-card coop-game-card" id="coopGame" style="display:none">
@@ -150,13 +158,13 @@ function renderAccountModal() {
       (profileViewTab === 'register'
         ? '<div class="field-grid">' +
             '<input class="field-input" id="regLogin" placeholder="Логин (например: geo_player)">' +
-            '<input class="field-input" id="regPass" type="password" placeholder="Пароль (от 4 символов)">' +
+            '' +
             '<input class="field-input" id="regNick" placeholder="Ник (без запрещённых слов и повторов)">' +
           '</div>' +
           '<button type="button" class="primary" style="width:100%" onclick="submitRegister()">Создать аккаунт</button>'
         : '<div class="field-grid">' +
             '<input class="field-input" id="logLogin" placeholder="Логин">' +
-            '<input class="field-input" id="logPass" type="password" placeholder="Пароль">' +
+            '' +
           '</div>' +
           '<button type="button" class="primary" style="width:100%" onclick="submitLogin()">Войти</button>'
       ) +
@@ -217,7 +225,7 @@ function renderAccountModal() {
           '<label class="note">Логин</label>' +
           '<input class="field-input" id="profLogin" value="' + escapeHTML(user.login) + '">' +
           '<label class="note">Новый пароль (оставьте пустым, если не меняете)</label>' +
-          '<input class="field-input" id="profPass" type="password" placeholder="Новый пароль">' +
+          '' +
         '</div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
           '<button type="button" class="primary" onclick="submitProfileUpdate()">Сохранить</button>' +
@@ -592,6 +600,101 @@ function simulateOpponentLeave() {
 
 syncProfileButtonLabel();
 renderCoopInviteBanner();
+</script>
+
+<script>
+(function() {
+  function renderOnlinePlayers(users) {
+    var listEl = document.getElementById('coopOnlineList');
+    var countEl = document.getElementById('coopOnlineCount');
+    if (!listEl || !countEl) return;
+    var me = (window.PlatformAuth && window.PlatformAuth.getCurrentUser) ? window.PlatformAuth.getCurrentUser() : null;
+    var arr = (users || []).filter(function(u) { return !me || u.id !== me.id; });
+    countEl.textContent = arr.length + ' в сети';
+    if (!arr.length) {
+      listEl.innerHTML = '<p class="note" style="margin:0">Сейчас кроме вас никого нет онлайн.</p>';
+      return;
+    }
+    listEl.innerHTML = arr.map(function(u) {
+      var nick = String(u.nickname || 'Игрок').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+      return '<div class="friend-row"><span><b>' + nick + '</b> <span class="note">🔥 ' + (u.bestDuelStreak || 0) + '</span></span>' +
+        '<button type="button" class="primary" style="padding:7px 12px;font-size:12px" onclick="inviteFriendToCoop(\'' + u.id + '\')">Пригласить</button></div>';
+    }).join('');
+  }
+  if (window.PlatformAuth && window.PlatformAuth.onNet) {
+    window.PlatformAuth.onNet('online_users', function(msg) { renderOnlinePlayers(msg.users); });
+    window.PlatformAuth.onNet('auth_ok', function(msg) { if (msg.onlineUsers) renderOnlinePlayers(msg.onlineUsers); });
+  }
+  setTimeout(function() {
+    if (window.PlatformAuth && window.PlatformAuth.getOnlineUsers) {
+      renderOnlinePlayers(window.PlatformAuth.getOnlineUsers());
+    }
+  }, 500);
+})();
+</script>
+
+<script>
+if (window.PlatformAuth && window.PlatformAuth.onNet) {
+  window.PlatformAuth.onNet('coop_round', function(msg) {
+    if (!coopState.isOnline || coopState.matchId !== msg.matchId) return;
+    coopState.round = msg.round;
+    coopState.submitted = false;
+    var city = (typeof CITIES_DB !== 'undefined' && CITIES_DB.length)
+      ? CITIES_DB[Math.abs(msg.cityIdx || 0) % CITIES_DB.length]
+      : null;
+    var cat = (typeof CATEGORIES !== 'undefined' && CATEGORIES.length)
+      ? CATEGORIES[Math.abs(msg.catIdx || 0) % CATEGORIES.length]
+      : null;
+    if (city && cat) {
+      coopState.city = city;
+      coopState.cat = cat;
+      var realVal = Number(city[cat.key] || 0);
+      coopState.realVal = realVal;
+      if (window.PlatformAuth.sendNet) {
+        window.PlatformAuth.sendNet({ type: 'coop_round_meta', matchId: msg.matchId, realVal: realVal });
+      }
+      var cityLabel = byId('coopCityLabel');
+      var promptEl = byId('coopPrompt');
+      if (cityLabel) cityLabel.textContent = city.name + (city.country ? ', ' + city.country : '');
+      if (promptEl && window.PlatformAuth.getCategoryPrompt) {
+        promptEl.textContent = window.PlatformAuth.getCategoryPrompt(cat);
+      }
+      var resBox = byId('coopRoundResult');
+      var ansPanel = byId('coopAnswerPanel');
+      var nextBtn = byId('coopNextRoundBtn');
+      var confirmBtn = byId('coopConfirmBtn');
+      if (resBox) resBox.style.display = 'none';
+      if (ansPanel) ansPanel.style.display = 'block';
+      if (nextBtn) nextBtn.style.display = 'none';
+      if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.style.display = 'inline-flex'; }
+      var timerEl = byId('coopTimer');
+      if (timerEl) timerEl.textContent = String(msg.durationSec || 25);
+    }
+  });
+  window.PlatformAuth.onNet('coop_round_result', function(msg) {
+    if (!coopState.isOnline || coopState.matchId !== msg.matchId) return;
+    var me = window.PlatformAuth.getCurrentUser();
+    var myId = me ? me.id : '';
+    var oppId = coopState.opponent ? coopState.opponent.id : '';
+    if (msg.scores) {
+      coopState.myScore = msg.scores[myId] || 0;
+      coopState.oppScore = msg.scores[oppId] || 0;
+      var myScoreEl = byId('coopMyScore');
+      var oppScoreEl = byId('coopOppScore');
+      if (myScoreEl) myScoreEl.textContent = String(coopState.myScore);
+      if (oppScoreEl) oppScoreEl.textContent = String(coopState.oppScore);
+    }
+    var nextBtn = byId('coopNextRoundBtn');
+    if (nextBtn) {
+      nextBtn.style.display = msg.gameOver ? 'none' : 'inline-flex';
+      nextBtn.onclick = function() {
+        if (window.PlatformAuth && window.PlatformAuth.sendNet) {
+          window.PlatformAuth.sendNet({ type: 'coop_next_round', matchId: msg.matchId, completedRound: coopState.round });
+        }
+      };
+    }
+  });
+}
 </script>
 </body>
 </html>

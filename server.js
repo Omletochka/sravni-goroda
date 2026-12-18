@@ -147,6 +147,22 @@ function publicUser(u) {
   };
 }
 
+function getOnlineUsers() {
+  const seen = new Map();
+  for (const c of clients.values()) {
+    if (!c.userId) continue;
+    const u = db.users.find(x => x.id === c.userId);
+    if (!u) continue;
+    seen.set(u.id, { id: u.id, nickname: u.nickname, bestDuelStreak: u.bestDuelStreak || 0 });
+  }
+  return Array.from(seen.values());
+}
+
+function broadcastOnlineUsers() {
+  const list = getOnlineUsers();
+  for (const c of clients.values()) sendWS(c, { type: 'online_users', users: list });
+}
+
 function broadcastLeaderboard() {
   const lb = publicLeaderboard();
   for (const c of clients.values()) sendWS(c, { type: 'leaderboard', rows: lb });
@@ -161,7 +177,9 @@ function startCoopRound(match) {
     matchId: match.id,
     round: match.round,
     durationSec: 25,
-    seed: Math.floor(Math.random() * 1e9)
+    seed: Math.floor(Math.random() * 1e9),
+    cityIdx: Math.floor(Math.random() * 255),
+    catIdx: Math.floor(Math.random() * 16)
   };
   match.roundData = roundPayload;
   const c1 = findClientByUserId(match.p1.id);
@@ -241,19 +259,22 @@ function handleMessage(client, msg) {
     const u = { id: 'u_' + Date.now(), login, passHash: hashPass(pass), nickname: nickCheck.value, provider: 'local', bestDuelStreak: 0, friends: [], incomingRequests: [], outgoingRequests: [] };
     db.users.push(u); saveDB();
     client.userId = u.id; client.nick = u.nickname;
-    sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard() });
+    sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard(), onlineUsers: getOnlineUsers() });
     broadcastLeaderboard();
+    broadcastOnlineUsers();
   } else if (msg.type === 'auth_login') {
     const login = String(msg.login || '').trim().toLowerCase();
     const u = db.users.find(x => x.login.toLowerCase() === login && x.passHash === hashPass(msg.password));
     if (!u) return sendWS(client, { type: 'auth_err', error: 'Неверный логин или пароль.' });
     client.userId = u.id; client.nick = u.nickname;
-    sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard() });
+    sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard(), onlineUsers: getOnlineUsers() });
+      broadcastOnlineUsers();
   } else if (msg.type === 'auth_resume') {
     const u = db.users.find(x => x.id === msg.userId);
     if (u) {
       client.userId = u.id; client.nick = u.nickname;
-      sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard() });
+      sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard(), onlineUsers: getOnlineUsers() });
+      broadcastOnlineUsers();
     }
   } else if (msg.type === 'profile_update') {
     const u = db.users.find(x => x.id === client.userId);
@@ -265,11 +286,12 @@ function handleMessage(client, msg) {
     }
     u.nickname = nickCheck.value;
     if (msg.login) u.login = String(msg.login).trim().toLowerCase();
-    if (msg.password && String(msg.password).length >= 4) u.passHash = hashPass(msg.password);
+    // Password change disabled per user request
     client.nick = u.nickname;
     saveDB();
-    sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard() });
+    sendWS(client, { type: 'auth_ok', user: publicUser(u), leaderboard: publicLeaderboard(), onlineUsers: getOnlineUsers() });
     broadcastLeaderboard();
+    broadcastOnlineUsers();
   } else if (msg.type === 'friend_search') {
     const q = String(msg.query || '').trim().toLowerCase();
     const list = db.users
@@ -412,6 +434,7 @@ server.on('upgrade', (req, socket) => {
 
   const onClose = () => {
     clients.delete(clientId);
+    broadcastOnlineUsers();
     const qIdx = queueRandom.indexOf(clientId);
     if (qIdx !== -1) queueRandom.splice(qIdx, 1);
     if (client.userId) {

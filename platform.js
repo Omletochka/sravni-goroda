@@ -141,7 +141,7 @@
       passHash: hashStr(pass),
       nickname: nickCheck.value,
       provider: 'local',
-      bestDuelStreak: Math.max(legacyBest, st.legacyBestDuel || 0),
+      bestDuelStreak: 0,
       friends: [],
       incomingRequests: [],
       outgoingRequests: [],
@@ -193,7 +193,7 @@
       if (st.users[j].id === user.id) {
         st.users[j].nickname = nickCheck.value;
         st.users[j].login = cleanLogin;
-        if (newPassword && String(newPassword).length >= 4) st.users[j].passHash = hashStr(newPassword);
+        
         break;
       }
     }
@@ -268,7 +268,7 @@
   function recordDuelStreak(currentStreak) {
     var val = Number(currentStreak || 0) || 0;
     var st = loadState();
-    if (val > (st.legacyBestDuel || 0)) st.legacyBestDuel = val;
+    
     var cur = getCurrentUser();
     if (cur) {
       for (var i = 0; i < st.users.length; i++) {
@@ -349,6 +349,7 @@
   var ws = null;
   var wsConnected = false;
   var listeners = {};
+  var onlineUsersCache = [];
 
   function onNet(ev, fn) {
     if (!listeners[ev]) listeners[ev] = [];
@@ -411,6 +412,12 @@
           });
           saveState(stFr);
         }
+        if (msg.type === 'online_users' && Array.isArray(msg.users)) {
+          onlineUsersCache = msg.users;
+        }
+        if (msg.type === 'auth_ok' && Array.isArray(msg.onlineUsers)) {
+          onlineUsersCache = msg.onlineUsers;
+        }
         emitNet(msg.type, msg);
       };
       ws.onclose = function() {
@@ -435,6 +442,7 @@
     isRealtimeConnected: function() { return wsConnected; },
     onNet: onNet,
     sendNet: sendNet,
+    getOnlineUsers: function() { return onlineUsersCache.slice(); },
     loadState: loadState, saveState: saveState, getCurrentUser: getCurrentUser,
     validateNickname: validateNickname, registerAccount: registerAccount,
     loginAccount: loginAccount, logoutAccount: logoutAccount,

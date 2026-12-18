@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="topbar">
@@ -104,7 +104,7 @@
 </footer>
 
 <script src="cities-data.js"></script>
-<script src="platform.js"></script>
+<script src="platform.js?v=6"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>
@@ -212,13 +212,13 @@ function renderAccountModal() {
       (profileViewTab === 'register'
         ? '<div class="field-grid">' +
             '<input class="field-input" id="regLogin" placeholder="Логин (например: geo_player)">' +
-            '<input class="field-input" id="regPass" type="password" placeholder="Пароль (от 4 символов)">' +
+            '' +
             '<input class="field-input" id="regNick" placeholder="Ник (без запрещённых слов и повторов)">' +
           '</div>' +
           '<button type="button" class="primary" style="width:100%" onclick="submitRegister()">Создать аккаунт</button>'
         : '<div class="field-grid">' +
             '<input class="field-input" id="logLogin" placeholder="Логин">' +
-            '<input class="field-input" id="logPass" type="password" placeholder="Пароль">' +
+            '' +
           '</div>' +
           '<button type="button" class="primary" style="width:100%" onclick="submitLogin()">Войти</button>'
       ) +
@@ -280,7 +280,7 @@ function renderAccountModal() {
           '<label class="note">Логин</label>' +
           '<input class="field-input" id="profLogin" value="' + escapeHTML(user.login) + '">' +
           '<label class="note">Новый пароль (оставьте пустым, если не меняете)</label>' +
-          '<input class="field-input" id="profPass" type="password" placeholder="Новый пароль">' +
+          '' +
         '</div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
           '<button type="button" class="primary" onclick="submitProfileUpdate()">Сохранить</button>' +
