@@ -160,7 +160,7 @@ function startCoopRound(match) {
   const c2 = findClientByUserId(match.p2.id);
   sendWS(c1, roundPayload);
   sendWS(c2, roundPayload);
-  match.timer = setTimeout(() => finishCoopRound(match), 15500);
+  match.timer = setTimeout(() => finishCoopRound(match), 25500);
 }
 
 function finishCoopRound(match) {
@@ -320,7 +320,7 @@ function handleMessage(client, msg) {
           queueRandom.splice(idx, 1);
           sendWS(client, { type: 'coop_no_players' });
         }
-      }, 6000);
+      }, 15000);
     }
   } else if (msg.type === 'coop_invite') {
     const me = db.users.find(x => x.id === client.userId);

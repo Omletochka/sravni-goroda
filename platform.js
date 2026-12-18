@@ -23,7 +23,7 @@
     pools: 'Введите число бассейнов в этом городе',
     bridges: 'Введите число мостов в этом городе',
     beachKm: 'Введите протяжённость пляжей (км) в этом городе',
-    cycleKm: 'Введите число велодорожек в этом городе',
+    cycleKm: 'Введите протяженность велодорожек (км)',
     universities: 'Введите число университетов в этом городе'
   };
 
@@ -133,6 +133,7 @@
     st.users.push(newUser);
     saveState(st);
     setSessionUid(newUser.id);
+    sendNet({ type: 'auth_register', login: cleanLogin, password: pass, nickname: nickCheck.value });
     return { ok: true, user: newUser };
   }
 
@@ -144,6 +145,7 @@
       var u = st.users[i];
       if (u.login.toLowerCase() === cleanLogin && u.passHash === passHash) {
         setSessionUid(u.id);
+        sendNet({ type: 'auth_login', login: cleanLogin, password: password || '' });
         return { ok: true, user: u };
       }
     }
@@ -178,6 +180,7 @@
       }
     }
     saveState(st);
+    sendNet({ type: 'profile_update', nickname: nickCheck.value, login: cleanLogin, password: newPassword || '' });
     return { ok: true };
   }
 
@@ -193,6 +196,7 @@
         out.push({ id: u.id, nickname: u.nickname, bestDuelStreak: u.bestDuelStreak || 0 });
       }
     }
+    sendNet({ type: 'friend_search', query: q });
     return out.slice(0, 12);
   }
 
@@ -200,6 +204,7 @@
     var cur = getCurrentUser();
     if (!cur) return { ok: false, error: 'Нужен аккаунт.' };
     if (cur.id === targetUserId) return { ok: false, error: 'Нельзя добавить себя.' };
+    sendNet({ type: 'friend_request', targetId: targetUserId });
     var st = loadState();
     var me = null, them = null;
     for (var i = 0; i < st.users.length; i++) {
@@ -232,6 +237,7 @@
       if (them.friends.indexOf(me.id) === -1) them.friends.push(me.id);
     }
     saveState(st);
+    sendNet({ type: 'friend_respond', requesterId: requesterId, accept: !!accept });
     return { ok: true };
   }
 
@@ -254,6 +260,7 @@
       }
     }
     saveState(st);
+    sendNet({ type: 'duel_streak', streak: val });
   }
 
   function getLeaderboardTop10() {
@@ -348,6 +355,32 @@
           if (!found) st.users.push(msg.user);
           saveState(st);
           setSessionUid(msg.user.id);
+        }
+        if (msg.type === 'leaderboard' && Array.isArray(msg.rows)) {
+          var stLb = loadState();
+          msg.rows.forEach(function(r) {
+            var idx = stLb.users.findIndex(function(u) { return u.id === r.id; });
+            if (idx === -1) {
+              stLb.users.push({ id: r.id, login: r.nickname, passHash: '', nickname: r.nickname, provider: 'local', bestDuelStreak: r.bestDuelStreak || 0, friends: [], incomingRequests: [], outgoingRequests: [] });
+            } else {
+              stLb.users[idx].nickname = r.nickname;
+              stLb.users[idx].bestDuelStreak = r.bestDuelStreak || 0;
+            }
+          });
+          saveState(stLb);
+        }
+        if (msg.type === 'friend_search_result' && Array.isArray(msg.users)) {
+          var stFr = loadState();
+          msg.users.forEach(function(r) {
+            var idx = stFr.users.findIndex(function(u) { return u.id === r.id; });
+            if (idx === -1) {
+              stFr.users.push({ id: r.id, login: r.nickname, passHash: '', nickname: r.nickname, provider: 'local', bestDuelStreak: r.bestDuelStreak || 0, friends: [], incomingRequests: [], outgoingRequests: [] });
+            } else {
+              stFr.users[idx].nickname = r.nickname;
+              stFr.users[idx].bestDuelStreak = r.bestDuelStreak || 0;
+            }
+          });
+          saveState(stFr);
         }
         emitNet(msg.type, msg);
       };

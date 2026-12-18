@@ -918,3 +918,39 @@ button:focus-visible,input:focus-visible{outline:3px solid rgba(112,87,245,.45);
  .coop-game-actions{flex-direction:column}
  .coop-game-actions button{width:100%}
 }
+
+
+/* Compact single-screen coop layout on PC + responsive mobile */
+@media (min-width: 900px) {
+  #coopGame {
+    max-height: calc(100vh - 96px);
+    padding: 16px 20px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  #coopGame .coop-city-hero {
+    padding: 14px 18px;
+    margin-bottom: 10px;
+  }
+  #coopGame .coop-city-name {
+    font-size: 24px;
+  }
+  #coopGame .coop-slider-wrap {
+    margin: 8px 0;
+  }
+  #coopGame .coop-winner-banner,
+  #coopGame .coop-result-box {
+    margin-top: 8px;
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 899px) {
+  #coopGame {
+    padding: 14px;
+  }
+  #coopGame .coop-city-name {
+    font-size: 22px;
+  }
+}
