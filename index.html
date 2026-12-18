@@ -20,7 +20,7 @@
         <span class="brand-sub">Главное меню</span>
       </span>
     </a>
-    <div class="db-badge">255 городов · OSM</div>
+    <div class="header-actions"><button type="button" class="profile-btn" onclick="openAccountModal('info')"><span id="profileBtnLabel">👤 Войти / Профиль</span></button><div class="db-badge">255 городов · OSM</div></div>
   </div>
 </header>
 
@@ -34,7 +34,7 @@
       </div>
     </div>
 
-    <div class="launcher-grid">
+    <div class="launcher-grid launcher-grid--three">
       <a class="launch-card launch-card--clash" href="clash.html" style="text-decoration:none">
         <div>
           <div class="launch-card-top">
@@ -62,7 +62,32 @@
           <span>→</span>
         </span>
       </a>
+      <button type="button" class="launch-card launch-card--coop" onclick="openCoopMode()">
+        <div>
+          <div class="launch-card-top">
+            <span class="launch-icon">🤝</span>
+            <span class="launch-tag">Аккаунт · До 10 побед</span>
+          </div>
+          <h2 class="launch-title" style="margin-top:16px">Кооперативный режим</h2>
+          <p class="launch-desc">Вводите значение показателя по памяти за 15 секунд — кто ближе к OSM, берёт очко.</p>
+        </div>
+        <span class="launch-cta">
+          <span>Открыть кооператив</span>
+          <span>→</span>
+        </span>
+      </button>
     </div>
+
+    <section class="leaderboard-card" aria-label="Рейтинг лучших игроков">
+      <div class="leaderboard-head">
+        <h3>🏆 Топ-10 игроков по победам подряд в «Дуэли»</h3>
+        <span class="round-hint">Рейтинг платформы</span>
+      </div>
+      <table class="leaderboard-table">
+        <thead><tr><th>#</th><th>Игрок</th><th>Рекорд серии</th></tr></thead>
+        <tbody id="leaderboardBody"></tbody>
+      </table>
+    </section>
   </section>
 </main>
 
@@ -71,11 +96,225 @@
 </footer>
 
 <script src="cities-data.js"></script>
+<script src="platform.js"></script>
 <script>
 (function() {
   bestStreak = safeGetBestStreak();
   updateStreakUI();
 })();
+</script>
+
+<div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-label="Аккаунт и друзья">
+  <div class="modal-box">
+    <div class="modal-top">
+      <h3 id="modalTitle">Мой профиль</h3>
+      <button type="button" class="modal-close" onclick="closeAccountModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+
+var profileViewTab = 'info';
+
+function openAccountModal(tab) {
+  profileViewTab = tab || 'info';
+  var backdrop = byId('accountModal');
+  if (backdrop) backdrop.className = 'modal-backdrop open';
+  renderAccountModal();
+}
+
+function closeAccountModal() {
+  var backdrop = byId('accountModal');
+  if (backdrop) backdrop.className = 'modal-backdrop';
+}
+
+function syncProfileButtonLabel() {
+  var btn = byId('profileBtnLabel');
+  var user = window.PlatformAuth ? window.PlatformAuth.getCurrentUser() : null;
+  if (btn) btn.textContent = user ? ('👤 ' + user.nickname) : '👤 Войти / Профиль';
+}
+
+function renderAccountModal() {
+  var body = byId('modalBody');
+  var title = byId('modalTitle');
+  if (!body || !window.PlatformAuth) return;
+  var user = window.PlatformAuth.getCurrentUser();
+
+  if (!user) {
+    if (title) title.textContent = 'Аккаунт игрока';
+    body.innerHTML =
+      '<div class="auth-tabs">' +
+        '<button type="button" class="auth-tab ' + (profileViewTab === 'login' ? 'active' : '') + '" onclick="profileViewTab=\'login\';renderAccountModal()">Вход</button>' +
+        '<button type="button" class="auth-tab ' + (profileViewTab === 'register' ? 'active' : '') + '" onclick="profileViewTab=\'register\';renderAccountModal()">Регистрация</button>' +
+      '</div>' +
+      (profileViewTab === 'register'
+        ? '<div class="field-grid">' +
+            '<input class="field-input" id="regLogin" placeholder="Логин (например: geo_player)">' +
+            '<input class="field-input" id="regPass" type="password" placeholder="Пароль (от 4 символов)">' +
+            '<input class="field-input" id="regNick" placeholder="Ник (без запрещённых слов и повторов)">' +
+          '</div>' +
+          '<button type="button" class="primary" style="width:100%" onclick="submitRegister()">Создать аккаунт</button>'
+        : '<div class="field-grid">' +
+            '<input class="field-input" id="logLogin" placeholder="Логин">' +
+            '<input class="field-input" id="logPass" type="password" placeholder="Пароль">' +
+          '</div>' +
+          '<button type="button" class="primary" style="width:100%" onclick="submitLogin()">Войти</button>'
+      ) +
+      '<div style="margin-top:12px">' +
+        '<button type="button" class="secondary" style="width:100%" onclick="submitGoogleLogin()">Быстрый вход через Google</button>' +
+      '</div>' +
+      '<div class="toast-msg" id="authMsg"></div>';
+    return;
+  }
+
+  if (title) title.textContent = 'Мой профиль · ' + user.nickname;
+  var friendsHtml = '';
+  if (!user.friends || !user.friends.length) {
+    friendsHtml = '<p class="note">Список друзей пока пуст.</p>';
+  } else {
+    for (var i = 0; i < user.friends.length; i++) {
+      var f = window.PlatformAuth.getUserById(user.friends[i]);
+      if (!f) continue;
+      friendsHtml += '<div class="friend-row"><span><b>' + escapeHTML(f.nickname) + '</b> · рекорд ' + (f.bestDuelStreak || 0) + '</span><span class="mini-stat">Друг</span></div>';
+    }
+  }
+
+  var reqHtml = '';
+  var inc = user.incomingRequests || [];
+  if (!inc.length) {
+    reqHtml = '<p class="note">Новых заявок в друзья нет.</p>';
+  } else {
+    for (var r = 0; r < inc.length; r++) {
+      var reqUser = window.PlatformAuth.getUserById(inc[r]);
+      if (!reqUser) continue;
+      reqHtml +=
+        '<div class="friend-row">' +
+          '<span><b>' + escapeHTML(reqUser.nickname) + '</b> хочет добавить вас в друзья</span>' +
+          '<div style="display:flex;gap:6px">' +
+            '<button type="button" class="primary" style="padding:6px 10px;font-size:12px" onclick="handleFriendResp(\'' + reqUser.id + '\',true)">Принять</button>' +
+            '<button type="button" class="secondary" style="padding:6px 10px;font-size:12px" onclick="handleFriendResp(\'' + reqUser.id + '\',false)">Отклонить</button>' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
+  body.innerHTML =
+    '<div class="auth-tabs">' +
+      '<button type="button" class="auth-tab ' + (profileViewTab === 'info' ? 'active' : '') + '" onclick="profileViewTab=\'info\';renderAccountModal()">Данные профиля</button>' +
+      '<button type="button" class="auth-tab ' + (profileViewTab === 'friends' ? 'active' : '') + '" onclick="profileViewTab=\'friends\';renderAccountModal()">Друзья (' + (user.friends ? user.friends.length : 0) + ')</button>' +
+    '</div>' +
+    (profileViewTab === 'friends'
+      ? '<div>' +
+          '<button type="button" class="primary" style="margin-bottom:10px" onclick="toggleFriendSearch()">+ Добавить друга</button>' +
+          '<div id="friendSearchWrap" style="display:none;margin-bottom:14px">' +
+            '<input class="field-input" id="friendSearchInput" placeholder="Введите ник игрока..." oninput="renderFriendSuggestions()">' +
+            '<div class="suggest-box" id="friendSuggestions"></div>' +
+          '</div>' +
+          '<h4 style="margin:8px 0">Мои друзья</h4>' + friendsHtml +
+          '<h4 style="margin:14px 0 8px">Заявки в друзья</h4>' + reqHtml +
+          '<div class="toast-msg" id="authMsg"></div>' +
+        '</div>'
+      : '<div class="field-grid">' +
+          '<label class="note">Никнейм (цензура и уникальность)</label>' +
+          '<input class="field-input" id="profNick" value="' + escapeHTML(user.nickname) + '">' +
+          '<label class="note">Логин</label>' +
+          '<input class="field-input" id="profLogin" value="' + escapeHTML(user.login) + '">' +
+          '<label class="note">Новый пароль (оставьте пустым, если не меняете)</label>' +
+          '<input class="field-input" id="profPass" type="password" placeholder="Новый пароль">' +
+        '</div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+          '<button type="button" class="primary" onclick="submitProfileUpdate()">Сохранить</button>' +
+          '<button type="button" class="secondary" onclick="submitLogout()">Выйти</button>' +
+        '</div>' +
+        '<div class="toast-msg" id="authMsg"></div>'
+    );
+}
+
+function submitRegister() {
+  var res = window.PlatformAuth.registerAccount(byId('regLogin').value, byId('regPass').value, byId('regNick').value);
+  if (!res.ok) { byId('authMsg').textContent = res.error; return; }
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  renderAccountModal();
+}
+
+function submitLogin() {
+  var res = window.PlatformAuth.loginAccount(byId('logLogin').value, byId('logPass').value);
+  if (!res.ok) { byId('authMsg').textContent = res.error; return; }
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  closeAccountModal();
+}
+
+function submitGoogleLogin() {
+  var res = window.PlatformAuth.quickGoogleLogin();
+  if (!res.ok) { byId('authMsg').textContent = res.error; return; }
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  closeAccountModal();
+}
+
+function submitLogout() {
+  window.PlatformAuth.logoutAccount();
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  profileViewTab = 'login';
+  renderAccountModal();
+}
+
+function submitProfileUpdate() {
+  var res = window.PlatformAuth.updateProfile(byId('profNick').value, byId('profLogin').value, byId('profPass').value);
+  byId('authMsg').textContent = res.ok ? 'Профиль обновлён.' : res.error;
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+}
+
+function toggleFriendSearch() {
+  var wrap = byId('friendSearchWrap');
+  if (!wrap) return;
+  wrap.style.display = wrap.style.display === 'none' ? 'block' : 'none';
+  renderFriendSuggestions();
+}
+
+function renderFriendSuggestions() {
+  var inp = byId('friendSearchInput');
+  var box = byId('friendSuggestions');
+  if (!inp || !box) return;
+  var matches = window.PlatformAuth.searchUsersByNick(inp.value);
+  if (!matches.length) { box.innerHTML = '<div class="suggest-item"><span>Игроки не найдены</span></div>'; return; }
+  box.innerHTML = matches.map(function(m) {
+    return '<div class="suggest-item"><span>' + escapeHTML(m.nickname) + '</span><button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="handleSendFriendReq(\'' + m.id + '\')">Добавить</button></div>';
+  }).join('');
+}
+
+function handleSendFriendReq(targetId) {
+  var res = window.PlatformAuth.sendFriendRequest(targetId);
+  var msg = byId('authMsg');
+  if (msg) msg.textContent = res.ok ? 'Запрос в друзья отправлен!' : res.error;
+}
+
+function handleFriendResp(requesterId, accept) {
+  window.PlatformAuth.respondFriendRequest(requesterId, accept);
+  renderAccountModal();
+}
+
+function renderLeaderboard() {
+  var tb = byId("leaderboardBody");
+  if (!tb || !window.PlatformAuth) return;
+  var rows = window.PlatformAuth.getLeaderboardTop10();
+  tb.innerHTML = rows.map(function(u, i) {
+    return "<tr><td><span class=\"rank-pill\">" + (i + 1) + "</span></td><td><b>" + escapeHTML(u.nickname) + "</b></td><td>🔥 " + (u.bestDuelStreak || 0) + "</td></tr>";
+  }).join("");
+}
+function openCoopMode() {
+  var u = window.PlatformAuth ? window.PlatformAuth.getCurrentUser() : null;
+  if (!u) { openAccountModal("login"); var m = byId("authMsg"); if (m) m.textContent = "Для кооперативного режима и рейтинга создайте или войдите в аккаунт."; return; }
+  window.location.href = "coop.html";
+}
+syncProfileButtonLabel();
+renderLeaderboard();
 </script>
 </body>
 </html>

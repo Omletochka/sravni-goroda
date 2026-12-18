@@ -128,12 +128,13 @@ function readModeFromHash() {
 }
 
 function safeGetBestStreak() {
-  try { return Number(window.localStorage.getItem('sravni_best_streak') || 0) || 0; }
+  try { if (window.PlatformAuth) { var st = window.PlatformAuth.loadState(); var u = window.PlatformAuth.getCurrentUser(); return u ? Math.max(u.bestDuelStreak || 0, st.legacyBestDuel || 0) : (st.legacyBestDuel || 0); }
+    return Number(window.localStorage.getItem('sravni_best_streak') || 0) || 0; }
   catch (e) { return 0; }
 }
 
 function safeSaveBestStreak(val) {
-  try { window.localStorage.setItem('sravni_best_streak', String(val)); }
+  try { window.localStorage.setItem('sravni_best_streak', String(val)); if (window.PlatformAuth) window.PlatformAuth.recordDuelStreak(val); }
   catch (e) {}
 }
 
@@ -259,6 +260,7 @@ function pickClash(choiceIdx) {
 
   if (isWin) {
     streak += 1;
+    if (window.PlatformAuth) window.PlatformAuth.recordDuelStreak(streak);
     updateStreakUI();
     clearFlashClasses();
     if (clashSec) clashSec.className = 'clash-arena state-win';

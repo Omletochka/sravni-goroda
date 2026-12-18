@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7057f5">
+<title>Кооперативный режим — Сравни города</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand-btn" style="text-decoration:none">
+      <img src="logo.png" alt="Логотип Сравни города" class="brand-logo-img" width="88" height="88">
+      <span class="brand-text">
+        <span class="brand-name">Сравни города</span>
+        <span class="brand-sub">Кооперативный режим</span>
+      </span>
+    </a>
+    <div class="header-actions">
+      <button type="button" class="profile-btn" onclick="openAccountModal('info')"><span id="profileBtnLabel">👤 Войти / Профиль</span></button>
+      <div class="db-badge">255 городов · OSM</div>
+    </div>
+  </div>
+</header>
+
+<main class="app-shell">
+  <section class="screen active">
+    <div class="screen-bar">
+      <a class="back-btn" href="index.html" style="text-decoration:none">← Главное меню</a>
+      <span class="round-hint">Режим: Кооперативный (до 10 побед)</span>
+    </div>
+
+    <div class="coop-card" id="coopLobby">
+      <h2 style="margin:0 0 6px">Кооперативный режим</h2>
+      <p class="note" style="margin:0">Соревнуйтесь в точности: за 25 секунд оцените показатель выбранного города. Матч идёт до 10 побед.</p>
+      <div id="coopInviteBanner" style="margin-top:12px"></div>
+      <div class="coop-options">
+        <button type="button" class="launch-card launch-card--clash" onclick="startRandomMatchmaking()">
+          <div>
+            <h3 class="launch-title">🎲 Случайный соперник</h3>
+            <p class="launch-desc">Найдём реального игрока онлайн. Если его нет, можно сыграть с компьютером.</p>
+          </div>
+          <span class="launch-cta"><span>Найти соперника</span><span>→</span></span>
+        </button>
+        <button type="button" class="launch-card launch-card--coop" onclick="openFriendsMatchPicker()">
+          <div>
+            <h3 class="launch-title">👥 Играть с другом</h3>
+            <p class="launch-desc">Выберите друга из списка и отправьте приглашение в матч.</p>
+          </div>
+          <span class="launch-cta"><span>Выбрать друга</span><span>→</span></span>
+        </button>
+      </div>
+      <div id="coopMatchmakingStatus" class="toast-msg coop-matchmaking-overlay" aria-live="polite"></div>
+      <div id="coopFriendPicker" style="margin-top:12px"></div>
+    </div>
+
+    <div class="coop-card coop-game-card" id="coopGame" style="display:none">
+      <div class="coop-match-topline">
+        <div class="coop-scoreboard" aria-label="Счёт матча">
+          <div class="coop-player-score coop-player-score--me">
+            <small>ВЫ · <span id="coopMyNick">Игрок</span></small>
+            <strong id="coopMyScore">0</strong>
+          </div>
+          <div class="coop-match-progress"><span>МАТЧ ДО 10 ПОБЕД</span><div class="coop-timer">⏱ <span id="coopTimer">25</span> сек</div></div>
+          <div class="coop-player-score coop-player-score--opponent">
+            <small><span id="coopOppNick">Соперник</span></small>
+            <strong id="coopOppScore">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="coop-city-card">
+        <div class="coop-city-eyebrow">🌍 ГОРОД РАУНДА</div>
+        <div class="coop-city-name" id="coopCityLabel">Город</div>
+        <div class="coop-city-question" id="coopPrompt">Загрузка…</div>
+      </div>
+
+      <div id="coopRoundResult" class="coop-round-outcome" style="display:none" aria-live="polite"></div>
+      <div class="coop-next-wrap"><button type="button" class="primary" id="coopNextRoundBtn" style="display:none" onclick="nextCoopRound()">Следующий раунд →</button></div>
+
+      <div class="coop-answer-panel" id="coopAnswerPanel">
+        <div class="coop-answer-heading">Какой, по-вашему, показатель?</div>
+        <label for="coopNumInput">Ваш ответ · шкала <span id="coopScaleLabel">1–100</span></label>
+        <div class="coop-slider-row">
+          <input type="range" id="coopSlider" min="1" max="100" step="1" value="10" oninput="syncCoopFromSlider()">
+          <input type="number" id="coopNumInput" class="coop-num-input" min="0" max="100" step="1" value="10" oninput="syncCoopFromInput()">
+        </div>
+      </div>
+
+      <div class="coop-game-actions">
+        <button type="button" class="primary" id="coopConfirmBtn" onclick="submitCoopAnswer()">Подтвердить ответ</button>
+      </div>
+
+      <div id="coopFriendAction" class="coop-friend-action" style="display:none"><span>Понравилась игра? Добавьте соперника в друзья.</span><button type="button" class="secondary" id="coopFriendReqBtn" onclick="sendFriendReqToOpponent()">Добавить в друзья</button></div>
+      <div class="coop-exit-wrap"><button type="button" class="secondary" onclick="simulateOpponentLeave()">Выйти из матча</button></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-label="Аккаунт и друзья">
+  <div class="modal-box">
+    <div class="modal-top">
+      <h3 id="modalTitle">Мой профиль</h3>
+      <button type="button" class="modal-close" onclick="closeAccountModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="cities-data.js"></script>
+<script src="platform.js"></script>
+<script>
+
+var profileViewTab = 'info';
+
+function openAccountModal(tab) {
+  profileViewTab = tab || 'info';
+  var backdrop = byId('accountModal');
+  if (backdrop) backdrop.className = 'modal-backdrop open';
+  renderAccountModal();
+}
+
+function closeAccountModal() {
+  var backdrop = byId('accountModal');
+  if (backdrop) backdrop.className = 'modal-backdrop';
+}
+
+function syncProfileButtonLabel() {
+  var btn = byId('profileBtnLabel');
+  var user = window.PlatformAuth ? window.PlatformAuth.getCurrentUser() : null;
+  if (btn) btn.textContent = user ? ('👤 ' + user.nickname) : '👤 Войти / Профиль';
+}
+
+function renderAccountModal() {
+  var body = byId('modalBody');
+  var title = byId('modalTitle');
+  if (!body || !window.PlatformAuth) return;
+  var user = window.PlatformAuth.getCurrentUser();
+
+  if (!user) {
+    if (title) title.textContent = 'Аккаунт игрока';
+    body.innerHTML =
+      '<div class="auth-tabs">' +
+        '<button type="button" class="auth-tab ' + (profileViewTab === 'login' ? 'active' : '') + '" onclick="profileViewTab=\'login\';renderAccountModal()">Вход</button>' +
+        '<button type="button" class="auth-tab ' + (profileViewTab === 'register' ? 'active' : '') + '" onclick="profileViewTab=\'register\';renderAccountModal()">Регистрация</button>' +
+      '</div>' +
+      (profileViewTab === 'register'
+        ? '<div class="field-grid">' +
+            '<input class="field-input" id="regLogin" placeholder="Логин (например: geo_player)">' +
+            '<input class="field-input" id="regPass" type="password" placeholder="Пароль (от 4 символов)">' +
+            '<input class="field-input" id="regNick" placeholder="Ник (без запрещённых слов и повторов)">' +
+          '</div>' +
+          '<button type="button" class="primary" style="width:100%" onclick="submitRegister()">Создать аккаунт</button>'
+        : '<div class="field-grid">' +
+            '<input class="field-input" id="logLogin" placeholder="Логин">' +
+            '<input class="field-input" id="logPass" type="password" placeholder="Пароль">' +
+          '</div>' +
+          '<button type="button" class="primary" style="width:100%" onclick="submitLogin()">Войти</button>'
+      ) +
+      '<div class="toast-msg" id="authMsg"></div>';
+    return;
+  }
+
+  if (title) title.textContent = 'Мой профиль · ' + user.nickname;
+  var friendsHtml = '';
+  if (!user.friends || !user.friends.length) {
+    friendsHtml = '<p class="note">Список друзей пока пуст.</p>';
+  } else {
+    for (var i = 0; i < user.friends.length; i++) {
+      var f = window.PlatformAuth.getUserById(user.friends[i]);
+      if (!f) continue;
+      friendsHtml += '<div class="friend-row"><span><b>' + escapeHTML(f.nickname) + '</b> · рекорд ' + (f.bestDuelStreak || 0) + '</span><span class="mini-stat">Друг</span></div>';
+    }
+  }
+
+  var reqHtml = '';
+  var inc = user.incomingRequests || [];
+  if (!inc.length) {
+    reqHtml = '<p class="note">Новых заявок в друзья нет.</p>';
+  } else {
+    for (var r = 0; r < inc.length; r++) {
+      var reqUser = window.PlatformAuth.getUserById(inc[r]);
+      if (!reqUser) continue;
+      reqHtml +=
+        '<div class="friend-row">' +
+          '<span><b>' + escapeHTML(reqUser.nickname) + '</b> хочет добавить вас в друзья</span>' +
+          '<div style="display:flex;gap:6px">' +
+            '<button type="button" class="primary" style="padding:6px 10px;font-size:12px" onclick="handleFriendResp(\'' + reqUser.id + '\',true)">Принять</button>' +
+            '<button type="button" class="secondary" style="padding:6px 10px;font-size:12px" onclick="handleFriendResp(\'' + reqUser.id + '\',false)">Отклонить</button>' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
+  body.innerHTML =
+    '<div class="auth-tabs">' +
+      '<button type="button" class="auth-tab ' + (profileViewTab === 'info' ? 'active' : '') + '" onclick="profileViewTab=\'info\';renderAccountModal()">Данные профиля</button>' +
+      '<button type="button" class="auth-tab ' + (profileViewTab === 'friends' ? 'active' : '') + '" onclick="profileViewTab=\'friends\';renderAccountModal()">Друзья (' + (user.friends ? user.friends.length : 0) + ')</button>' +
+    '</div>' +
+    (profileViewTab === 'friends'
+      ? '<div>' +
+          '<button type="button" class="primary" style="margin-bottom:10px" onclick="toggleFriendSearch()">+ Добавить друга</button>' +
+          '<div id="friendSearchWrap" style="display:none;margin-bottom:14px">' +
+            '<input class="field-input" id="friendSearchInput" placeholder="Введите ник игрока..." oninput="renderFriendSuggestions()">' +
+            '<div class="suggest-box" id="friendSuggestions"></div>' +
+          '</div>' +
+          '<h4 style="margin:8px 0">Мои друзья</h4>' + friendsHtml +
+          '<h4 style="margin:14px 0 8px">Заявки в друзья</h4>' + reqHtml +
+          '<div class="toast-msg" id="authMsg"></div>' +
+        '</div>'
+      : '<div class="field-grid">' +
+          '<label class="note">Никнейм (цензура и уникальность)</label>' +
+          '<input class="field-input" id="profNick" value="' + escapeHTML(user.nickname) + '">' +
+          '<label class="note">Логин</label>' +
+          '<input class="field-input" id="profLogin" value="' + escapeHTML(user.login) + '">' +
+          '<label class="note">Новый пароль (оставьте пустым, если не меняете)</label>' +
+          '<input class="field-input" id="profPass" type="password" placeholder="Новый пароль">' +
+        '</div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
+          '<button type="button" class="primary" onclick="submitProfileUpdate()">Сохранить</button>' +
+          '<button type="button" class="secondary" onclick="submitLogout()">Выйти</button>' +
+        '</div>' +
+        '<div class="toast-msg" id="authMsg"></div>'
+    );
+}
+
+function submitRegister() {
+  var res = window.PlatformAuth.registerAccount(byId('regLogin').value, byId('regPass').value, byId('regNick').value);
+  if (!res.ok) { byId('authMsg').textContent = res.error; return; }
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  renderAccountModal();
+}
+
+function submitLogin() {
+  var res = window.PlatformAuth.loginAccount(byId('logLogin').value, byId('logPass').value);
+  if (!res.ok) { byId('authMsg').textContent = res.error; return; }
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  closeAccountModal();
+}
+
+function submitLogout() {
+  window.PlatformAuth.logoutAccount();
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  profileViewTab = 'login';
+  renderAccountModal();
+}
+
+function submitProfileUpdate() {
+  var res = window.PlatformAuth.updateProfile(byId('profNick').value, byId('profLogin').value, byId('profPass').value);
+  byId('authMsg').textContent = res.ok ? 'Профиль обновлён.' : res.error;
+  syncProfileButtonLabel();
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
+}
+
+function toggleFriendSearch() {
+  var wrap = byId('friendSearchWrap');
+  if (!wrap) return;
+  wrap.style.display = wrap.style.display === 'none' ? 'block' : 'none';
+  renderFriendSuggestions();
+}
+
+function renderFriendSuggestions() {
+  var inp = byId('friendSearchInput');
+  var box = byId('friendSuggestions');
+  if (!inp || !box) return;
+  var matches = window.PlatformAuth.searchUsersByNick(inp.value);
+  if (!matches.length) { box.innerHTML = '<div class="suggest-item"><span>Игроки не найдены</span></div>'; return; }
+  box.innerHTML = matches.map(function(m) {
+    return '<div class="suggest-item"><span>' + escapeHTML(m.nickname) + '</span><button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="handleSendFriendReq(\'' + m.id + '\')">Добавить</button></div>';
+  }).join('');
+}
+
+function handleSendFriendReq(targetId) {
+  var res = window.PlatformAuth.sendFriendRequest(targetId);
+  var msg = byId('authMsg');
+  if (msg) msg.textContent = res.ok ? 'Запрос в друзья отправлен!' : res.error;
+}
+
+function handleFriendResp(requesterId, accept) {
+  window.PlatformAuth.respondFriendRequest(requesterId, accept);
+  renderAccountModal();
+}
+
+var coopState = { opponent: null, myScore: 0, oppScore: 0, timerId: null, timeLeft: 25, roundCat: null, roundCity: null, roundScale: 100, submitted: false };
+
+function guardCoopAuth() {
+  var u = window.PlatformAuth.getCurrentUser();
+  if (!u) { openAccountModal('login'); var m = byId('authMsg'); if (m) m.textContent = 'Войдите или создайте аккаунт для кооперативного режима.'; return false; }
+  return true;
+}
+
+function renderCoopInviteBanner() {
+  var u = window.PlatformAuth.getCurrentUser();
+  var banner = byId('coopInviteBanner');
+  if (!banner || !u) return;
+  if (u.coopInvite) {
+    banner.innerHTML = '<div class="friend-row" style="background:#eefcf6;border-color:#56d7a7"><span>Приглашение в кооператив от <b>' + escapeHTML(u.coopInvite.fromNick) + '</b></span><div style="display:flex;gap:6px"><button type="button" class="primary" style="padding:6px 12px;font-size:12px" onclick="acceptCoopInvite()">Принять</button><button type="button" class="secondary" style="padding:6px 12px;font-size:12px" onclick="declineCoopInvite()">Отклонить</button></div></div>';
+  } else {
+    banner.innerHTML = '';
+  }
+}
+
+function acceptCoopInvite() {
+  var u = window.PlatformAuth.getCurrentUser();
+  if (!u || !u.coopInvite) return;
+  var opp = { id: u.coopInvite.fromId, nickname: u.coopInvite.fromNick, isBot: false };
+  window.PlatformAuth.clearCoopInvite();
+  renderCoopInviteBanner();
+  beginCoopMatch(opp);
+}
+
+function declineCoopInvite() {
+  window.PlatformAuth.clearCoopInvite();
+  renderCoopInviteBanner();
+}
+
+function startRandomMatchmaking() {
+  if (!guardCoopAuth()) return;
+  window.PlatformAuth.setSearchingCoop(true);
+  var status = byId('coopMatchmakingStatus');
+  status.textContent = 'Ищем активного игрока...';
+  setTimeout(function() {
+    var opp = window.PlatformAuth.findRandomCoopOpponent();
+    window.PlatformAuth.setSearchingCoop(false);
+    if (!opp) {
+      status.innerHTML = '<div class="coop-empty-state"><b>Пока нет игроков онлайн</b><p>Можно вернуться в меню или начать тренировочный матч с компьютером.</p><button class="primary" type="button" onclick="startBotMatch()">Играть с ботом</button> <button class="secondary" type="button" onclick="byId(\'coopMatchmakingStatus\').textContent=\'\'">Вернуться</button></div>';
+      return;
+    }
+    status.textContent = '';
+    beginCoopMatch(opp);
+  }, 1600);
+}
+
+function startBotMatch() {
+  var status = byId('coopMatchmakingStatus');
+  if (status) status.textContent = '';
+  beginCoopMatch({ id: 'local_bot', nickname: 'Компьютер', isBot: true });
+}
+
+function openFriendsMatchPicker() {
+  if (!guardCoopAuth()) return;
+  var u = window.PlatformAuth.getCurrentUser();
+  var box = byId('coopFriendPicker');
+  if (!u.friends || !u.friends.length) { box.innerHTML = '<p class="note">У вас пока нет друзей. Добавьте их в разделе «Мой профиль → Друзья».</p>'; return; }
+  box.innerHTML = u.friends.map(function(fid) {
+    var f = window.PlatformAuth.getUserById(fid);
+    if (!f) return '';
+    return '<div class="friend-row"><span><b>' + escapeHTML(f.nickname) + '</b></span><button type="button" class="primary" style="padding:7px 12px;font-size:12px" onclick="inviteFriendToCoop(\'' + f.id + '\')">Пригласить</button></div>';
+  }).join('');
+}
+
+function inviteFriendToCoop(fid) {
+  var res = window.PlatformAuth.sendCoopInvite(fid);
+  byId('coopMatchmakingStatus').textContent = res.ok ? ('Приглашение отправлено игроку ' + res.target.nickname + '. Ожидаем ответ...') : res.error;
+}
+
+function beginCoopMatch(opp) {
+  coopState.opponent = opp; coopState.myScore = 0; coopState.oppScore = 0;
+  byId('coopLobby').style.display = 'none'; byId('coopGame').style.display = 'block';
+  var me = window.PlatformAuth.getCurrentUser();
+  byId('coopMyNick').textContent = me ? me.nickname : 'Вы';
+  byId('coopOppNick').textContent = opp.nickname;
+  byId('coopFriendAction').style.display = 'none';
+  byId('coopMyScore').textContent = '0'; byId('coopOppScore').textContent = '0';
+  nextCoopRound();
+}
+
+function nextCoopRound() {
+  coopState.submitted = false;
+  byId('coopRoundResult').style.display = 'none';
+  byId('coopAnswerPanel').style.display = 'block';
+  byId('coopNextRoundBtn').style.display = 'none';
+  byId('coopConfirmBtn').disabled = false;
+  byId('coopConfirmBtn').style.display = 'inline-flex';
+  var city = CITIES_DB[Math.floor(Math.random() * CITIES_DB.length)];
+  var cat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+  var scale = window.PlatformAuth.getCategoryMaxScale(cat.key);
+  coopState.roundCity = city; coopState.roundCat = cat; coopState.roundScale = scale;
+  byId('coopCityLabel').textContent = city.city + ', ' + city.country;
+  byId('coopPrompt').textContent = window.PlatformAuth.getCategoryPrompt(cat);
+  byId('coopScaleLabel').textContent = '1–' + scale;
+  var slider = byId('coopSlider'), numInp = byId('coopNumInput');
+  slider.min = 1; slider.max = scale; slider.value = Math.min(20, scale);
+  numInp.min = 0; numInp.max = scale; numInp.value = slider.value;
+  coopState.timeLeft = 25; byId('coopTimer').textContent = '25';
+  if (coopState.timerId) clearInterval(coopState.timerId);
+  coopState.timerId = setInterval(function() {
+    coopState.timeLeft -= 1;
+    byId('coopTimer').textContent = String(Math.max(0, coopState.timeLeft));
+    if (coopState.timeLeft <= 0) { clearInterval(coopState.timerId); submitCoopAnswer(); }
+  }, 1000);
+}
+
+function syncCoopFromSlider() { byId('coopNumInput').value = byId('coopSlider').value; }
+function syncCoopFromInput() {
+  var v = Number(byId('coopNumInput').value || 0);
+  if (v < 0) v = 0;
+  if (v > coopState.roundScale) v = coopState.roundScale;
+  byId('coopSlider').value = String(v);
+}
+
+function submitCoopAnswer() {
+  if (coopState.submitted) return;
+  coopState.submitted = true;
+  if (coopState.timerId) clearInterval(coopState.timerId);
+  byId('coopConfirmBtn').disabled = true;
+  var myVal = Number(byId('coopNumInput').value || 0);
+  var realVal = Number((coopState.roundCity.stats && coopState.roundCity.stats[coopState.roundCat.key]) || 0);
+  var spread = Math.max(3, Math.round(coopState.roundScale * 0.12));
+  var oppVal = Math.max(0, Math.min(coopState.roundScale, Math.round(realVal + (Math.random() * 2 - 1) * spread)));
+  var diffMy = Math.abs(myVal - realVal), diffOpp = Math.abs(oppVal - realVal);
+  var outcomeText = '';
+  if (diffMy < diffOpp) { coopState.myScore += 1; outcomeText = 'Вы были ближе и получаете очко!'; }
+  else if (diffOpp < diffMy) { coopState.oppScore += 1; outcomeText = coopState.opponent.nickname + ' был ближе и получает очко.'; }
+  else { outcomeText = 'Одинаковая точность — ничья в раунде.'; }
+  byId('coopMyScore').textContent = String(coopState.myScore);
+  byId('coopOppScore').textContent = String(coopState.oppScore);
+  var box = byId('coopRoundResult');
+  box.style.display = 'block';
+  var roundWinner = diffMy < diffOpp ? 'Вы выиграли раунд!' : diffOpp < diffMy ? (coopState.opponent.nickname + ' выиграл раунд') : 'В этом раунде ничья';
+  var winnerClass = diffMy < diffOpp ? 'is-me' : diffOpp < diffMy ? 'is-opponent' : 'is-draw';
+  box.innerHTML = '<div class="coop-outcome-banner ' + winnerClass + '"><span class="coop-outcome-icon">' + (diffMy < diffOpp ? '🏆' : diffOpp < diffMy ? '🎯' : '🤝') + '</span><div><strong>' + escapeHTML(roundWinner) + '</strong><small>Результат раунда</small></div></div><div class="coop-outcome-details"><div><span>Правильное значение</span><b>' + formatMetricVal(coopState.roundCat, realVal) + '</b></div><div><span>Ваш ответ</span><b>' + myVal + '</b></div><div><span>Ответ соперника</span><b>' + oppVal + '</b></div></div>';
+  byId('coopAnswerPanel').style.display = 'none';
+  byId('coopConfirmBtn').style.display = 'none';
+  if (coopState.myScore >= 10 || coopState.oppScore >= 10) {
+    var meWon = coopState.myScore >= 10;
+    var winner = meWon ? 'Вы победили!' : ('Победитель — ' + coopState.opponent.nickname);
+    box.innerHTML = '<div class="coop-match-victory ' + (meWon ? 'is-me' : 'is-opponent') + '"><span class="coop-victory-icon">🏆</span><div><small>МАТЧ ЗАВЕРШЁН</small><strong>' + escapeHTML(winner) + '</strong><span>Итоговый счёт: ' + coopState.myScore + ' : ' + coopState.oppScore + '</span></div></div>' + box.innerHTML;
+    byId('coopFriendAction').style.display = coopState.opponent.isBot ? 'none' : 'flex';
+    byId('coopNextRoundBtn').style.display = 'none';
+    byId('coopConfirmBtn').style.display = 'none';
+    box.innerHTML += '<a class="primary coop-home-link" href="index.html">Вернуться в главное меню</a>';
+  } else {
+    byId('coopNextRoundBtn').style.display = 'inline-flex';
+  }
+}
+
+function sendFriendReqToOpponent() {
+  if (!coopState.opponent || coopState.opponent.isBot) return;
+  var res = window.PlatformAuth.sendFriendRequest(coopState.opponent.id);
+  var box = byId('coopRoundResult');
+  box.style.display = 'block';
+  box.textContent = res.ok ? 'Запрос в друзья отправлен!' : res.error;
+}
+
+function simulateOpponentLeave() {
+  if (coopState.timerId) clearInterval(coopState.timerId);
+  var oppNick = coopState.opponent ? coopState.opponent.nickname : 'Соперник';
+  var backdrop = byId('accountModal');
+  byId('modalTitle').textContent = 'Матч завершён';
+  byId('modalBody').innerHTML = '<p style="font-size:16px;font-weight:800">Упс, кажется, пользователь «' + escapeHTML(oppNick) + '» вышел</p><a class="primary" href="index.html" style="text-decoration:none">Вернуться в главное меню</a>';
+  backdrop.className = 'modal-backdrop open';
+}
+
+syncProfileButtonLabel();
+renderCoopInviteBanner();
+</script>
+</body>
+</html>
+
+<style>
+.coop-scoreboard{padding:10px 16px;background:#f8f7ff;border-radius:16px;align-items:center}
+.coop-score-num{font-size:19px;line-height:1.15;color:#5146a5}
+.coop-timer{font-size:15px;min-width:76px;text-align:center}
+.clash-category-box{padding:26px 20px;text-align:center;border-radius:22px;background:linear-gradient(135deg,#f0edff,#f4f8ff);border:1px solid #ded9fa}
+#coopCityLabel{font-size:13px;font-weight:800;color:#625b91;margin-bottom:8px}
+#coopPrompt{font-size:clamp(20px,4vw,27px);line-height:1.25;font-weight:900;color:#282447}
+.coop-actions{display:flex;gap:10px;flex-wrap:wrap}
+.coop-friend-action{margin-top:18px;padding:14px 16px;border:1px solid #dcd7f5;background:#f8f7ff;border-radius:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.coop-empty-state{padding:16px;border:1px solid #e3def8;background:#f8f7ff;border-radius:16px;color:#332e58}
+.coop-empty-state p{font-weight:500;margin:6px 0 14px}
+.coop-match-winner{margin-top:18px;padding:16px;text-align:center;border-radius:16px;background:#eaf9f1;color:#176343;font-size:20px;font-weight:900}
+@media(max-width:600px){.coop-friend-action{align-items:stretch}.coop-scoreboard{gap:8px}}
+
+/* UX refinement: matchmaking empty state is a centered dialog, never a barely-visible footer message */
+#coopMatchmakingStatus:empty{display:none}
+#coopMatchmakingStatus:not(:empty){position:fixed;inset:0;z-index:1200;margin:0;padding:20px;display:flex;align-items:center;justify-content:center;background:rgba(20,18,45,.58);backdrop-filter:blur(5px);color:#282447;font-size:15px;font-weight:800}
+#coopMatchmakingStatus .coop-empty-state{width:min(100%,440px);padding:28px 26px;text-align:center;border:1px solid #e4defb;border-radius:24px;background:#fff;box-shadow:0 24px 80px rgba(13,10,43,.28);color:#292447;animation:coopDialogIn .18s ease-out}
+#coopMatchmakingStatus .coop-empty-state:before{content:"👥";display:grid;place-items:center;width:62px;height:62px;margin:0 auto 14px;border-radius:20px;background:#f0edff;font-size:30px}
+#coopMatchmakingStatus .coop-empty-state>b{display:block;font-size:22px;line-height:1.2}
+#coopMatchmakingStatus .coop-empty-state p{font-size:14px;line-height:1.5;color:#716b88;margin:10px 0 20px}
+#coopMatchmakingStatus .coop-empty-state button{min-height:46px;padding:11px 18px;margin:3px;border-radius:13px}
+#coopMatchmakingStatus .coop-empty-state button.primary{background:#5546c8;color:#fff}
+#coopMatchmakingStatus .coop-empty-state button.secondary{background:#f1eff8;color:#514b69}
+@keyframes coopDialogIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+/* Make the city the main visual anchor of every round */
+.coop-city-card{position:relative;overflow:hidden;isolation:isolate;padding:clamp(30px,6vw,48px) 22px;margin-bottom:18px;border:0;border-radius:26px;background:linear-gradient(135deg,#30266f 0%,#5143b7 54%,#3266a5 100%);box-shadow:0 18px 38px rgba(54,43,133,.24)}
+.coop-city-card:before,.coop-city-card:after{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.08)}
+.coop-city-card:before{width:260px;height:260px;right:-90px;top:-150px}.coop-city-card:after{width:180px;height:180px;left:-85px;bottom:-120px}
+.coop-city-eyebrow{display:inline-flex;align-items:center;gap:7px;margin:0 auto 15px;padding:7px 12px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(255,255,255,.12);color:#e7e4ff;font-size:11px;letter-spacing:1.4px}
+.coop-city-name{max-width:100%;margin:0 auto 14px;color:#fff!important;font-size:clamp(34px,7vw,56px);line-height:1.04;letter-spacing:-1.5px;font-weight:950;text-wrap:balance;text-shadow:0 3px 16px rgba(12,9,48,.22)}
+.coop-city-question{max-width:660px;margin:0 auto;color:#fff!important;font-size:clamp(17px,3.5vw,23px);line-height:1.4;font-weight:750;text-wrap:balance}
+@media(max-width:560px){#coopMatchmakingStatus:not(:empty){padding:16px}#coopMatchmakingStatus .coop-empty-state{padding:24px 18px}#coopMatchmakingStatus .coop-empty-state>b{font-size:20px}#coopMatchmakingStatus .coop-empty-state button{width:100%;margin:4px 0}.coop-city-card{padding:32px 16px;border-radius:22px}.coop-city-name{font-size:clamp(34px,10vw,46px)}}
+
+</style>
+
+<style>
+
+/* Round focus: make the city card roughly twice as prominent */
+.coop-city-card{
+  min-height:300px;padding:clamp(58px,9vw,88px) 28px;margin:18px 0 24px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  border-radius:32px;background:linear-gradient(135deg,#28205f 0%,#5141b7 52%,#2675a8 100%);
+  box-shadow:0 22px 48px rgba(54,43,133,.30);
+}
+.coop-city-eyebrow{font-size:13px;padding:9px 16px;margin-bottom:22px}
+.coop-city-name{
+  font-size:clamp(48px,9vw,76px)!important;line-height:1.02!important;font-weight:950!important;
+  letter-spacing:-2px;color:#fff!important;margin:0 auto 20px!important;max-width:900px;
+  text-shadow:0 4px 20px rgba(8,5,40,.3);
+}
+.coop-city-question{max-width:760px;font-size:clamp(20px,4vw,29px)!important;line-height:1.35!important;font-weight:800!important;color:#fff!important}
+#coopPrompt{color:#fff!important}
+.coop-timer{
+  background:#fff!important;color:#30285f!important;border:1px solid #e4e0fa;border-radius:999px;
+  padding:8px 14px;min-width:112px;font-weight:850;box-shadow:0 3px 12px rgba(30,22,80,.08);
+}
+.coop-timer span{color:#30285f!important}
+.coop-next-wrap{display:flex;justify-content:center;margin:18px 0 22px}
+#coopNextRoundBtn{
+  width:min(100%,520px);min-height:58px;justify-content:center;font-size:18px;font-weight:900;
+  border-radius:17px;box-shadow:0 8px 22px rgba(81,65,183,.22);
+}
+.coop-exit-wrap{
+  display:flex;justify-content:center;margin:34px 0 4px;padding-top:18px;border-top:1px solid #eeeaf8;
+}
+.coop-exit-wrap button{
+  min-height:42px;padding:9px 18px;color:#716b88;background:#f6f5fa;
+  border:1px solid #e8e5f0;border-radius:12px;
+}
+@media(max-width:600px){
+  .coop-city-card{min-height:260px;padding:54px 18px;border-radius:25px}
+  .coop-city-name{font-size:clamp(42px,12vw,60px)!important;letter-spacing:-1px}
+  .coop-city-question{font-size:20px!important}
+  .coop-timer{background:#fff!important;color:#30285f!important}
+  #coopNextRoundBtn{min-height:56px;font-size:17px}
+}
+
+</style>
