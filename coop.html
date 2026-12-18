@@ -320,26 +320,62 @@ function declineCoopInvite() {
   renderCoopInviteBanner();
 }
 
+var _mmInterval = null;
+function cancelRandomMatchmaking() {
+  if (_mmInterval) { clearInterval(_mmInterval); _mmInterval = null; }
+  if (window.PlatformAuth && window.PlatformAuth.setSearchingCoop) window.PlatformAuth.setSearchingCoop(false);
+  var status = byId('coopMatchmakingStatus');
+  if (status) status.innerHTML = '';
+}
 function startRandomMatchmaking() {
   if (!guardCoopAuth()) return;
+  cancelRandomMatchmaking();
   window.PlatformAuth.setSearchingCoop(true);
+  if (window.PlatformAuth.sendNet) window.PlatformAuth.sendNet({ type: 'coop_queue_random' });
   var status = byId('coopMatchmakingStatus');
-  status.textContent = 'Ищем активного игрока...';
-  setTimeout(function() {
+  var left = 15;
+  function renderSearchState() {
+    if (!status) return;
+    status.innerHTML =
+      '<div class="coop-empty-state">' +
+        '<b>Ищем активного игрока онлайн… (' + left + ' сек)</b>' +
+        '<p>Мы подбираем реального соперника, который тоже нажал «Найти соперника».</p>' +
+        '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px">' +
+          '<button class="primary" type="button" onclick="startBotMatch()">Играть с ботом</button>' +
+          '<button class="secondary" type="button" onclick="cancelRandomMatchmaking()">Отмена</button>' +
+        '</div>' +
+      '</div>';
+  }
+  renderSearchState();
+  _mmInterval = setInterval(function() {
     var opp = window.PlatformAuth.findRandomCoopOpponent();
-    window.PlatformAuth.setSearchingCoop(false);
-    if (!opp) {
-      status.innerHTML = '<div class="coop-empty-state"><b>Пока нет игроков онлайн</b><p>Можно вернуться в меню или начать тренировочный матч с компьютером.</p><button class="primary" type="button" onclick="startBotMatch()">Играть с ботом</button> <button class="secondary" type="button" onclick="byId(\'coopMatchmakingStatus\').textContent=\'\'">Вернуться</button></div>';
+    if (opp) {
+      cancelRandomMatchmaking();
+      beginCoopMatch(opp);
       return;
     }
-    status.textContent = '';
-    beginCoopMatch(opp);
-  }, 1600);
+    left -= 1;
+    if (left <= 0) {
+      cancelRandomMatchmaking();
+      if (status) {
+        status.innerHTML =
+          '<div class="coop-empty-state">' +
+            '<b>Пока нет игроков онлайн</b>' +
+            '<p>Можно вернуться в меню или начать тренировочный матч с компьютером.</p>' +
+            '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px">' +
+              '<button class="primary" type="button" onclick="startBotMatch()">Играть с ботом</button>' +
+              '<button class="secondary" type="button" onclick="cancelRandomMatchmaking()">Вернуться</button>' +
+            '</div>' +
+          '</div>';
+      }
+      return;
+    }
+    renderSearchState();
+  }, 1000);
 }
 
 function startBotMatch() {
-  var status = byId('coopMatchmakingStatus');
-  if (status) status.textContent = '';
+  cancelRandomMatchmaking();
   beginCoopMatch({ id: 'local_bot', nickname: 'Компьютер', isBot: true });
 }
 

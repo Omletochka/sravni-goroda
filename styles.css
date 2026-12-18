@@ -919,38 +919,47 @@ button:focus-visible,input:focus-visible{outline:3px solid rgba(112,87,245,.45);
  .coop-game-actions button{width:100%}
 }
 
-
-/* Compact single-screen coop layout on PC + responsive mobile */
+/* Compact single-screen coop layout on PC + responsive mobile (NO clipping!) */
 @media (min-width: 900px) {
   #coopGame {
-    max-height: calc(100vh - 96px);
-    padding: 16px 20px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    padding: 16px 22px;
+    overflow: visible;
+    max-height: none;
   }
-  #coopGame .coop-city-hero {
-    padding: 14px 18px;
-    margin-bottom: 10px;
+  #coopGame .coop-match-topline {
+    margin-bottom: 12px;
+  }
+  #coopGame .coop-city-card {
+    padding: 18px 24px;
+    margin-bottom: 14px;
+    min-height: 0;
   }
   #coopGame .coop-city-name {
-    font-size: 24px;
+    font-size: 32px;
+    margin: 6px 0 8px;
   }
+  #coopGame .coop-city-question {
+    font-size: 16px;
+  }
+  #coopGame .coop-answer-panel,
   #coopGame .coop-slider-wrap {
-    margin: 8px 0;
+    margin: 8px 0 12px;
+    padding: 14px 18px;
   }
-  #coopGame .coop-winner-banner,
-  #coopGame .coop-result-box {
-    margin-top: 8px;
-    padding: 10px 14px;
+  #coopGame .coop-game-actions {
+    margin-top: 10px;
   }
 }
 @media (max-width: 899px) {
   #coopGame {
     padding: 14px;
+    overflow: visible;
+    max-height: none;
+  }
+  #coopGame .coop-city-card {
+    padding: 18px 16px;
   }
   #coopGame .coop-city-name {
-    font-size: 22px;
+    font-size: 24px;
   }
 }
