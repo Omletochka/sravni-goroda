@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7057f5">
+<title>Дуэль — Сравни города</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand-btn" title="На главную страницу" style="text-decoration:none">
+      <img src="logo.png" alt="Логотип Сравни города" class="brand-logo-img" width="88" height="88">
+      <span class="brand-text">
+        <span class="brand-name">Сравни города</span>
+        <span class="brand-sub">Главное меню</span>
+      </span>
+    </a>
+    <div class="db-badge">255 городов · OSM</div>
+  </div>
+</header>
+
+<main class="app-shell">
+  <section class="screen active" id="screenClash" aria-label="Дуэль">
+    <div class="screen-bar">
+      <a class="back-btn" href="index.html" style="text-decoration:none">← Главное меню</a>
+      <span class="round-hint">Страница режима: Дуэль</span>
+    </div>
+
+    <div class="clash-arena" id="clashSection">
+      <div class="clash-top">
+        <div class="streak-badge">🔥 Побед подряд: <b id="streakCount">0</b></div>
+        <div class="best-badge">🏆 Рекорд серии: <b id="bestStreak">0</b></div>
+      </div>
+
+      <div class="clash-category-box">
+        <div class="clash-cat-title" id="clashCategoryTitle">Загрузка…</div>
+        <div class="clash-cat-sub">Нажмите на карточку города, чтобы открыть значение и проверить ответ</div>
+      </div>
+
+      <div class="clash-cards">
+        <button type="button" class="clash-city-btn" id="clashBtnA" onclick="pickClash(0)">
+          <span class="clash-city-name" id="clashNameA">—</span>
+          <span class="clash-city-country" id="clashCountryA">—</span>
+          <span class="clash-revealed-val" id="clashValA"></span>
+        </button>
+
+        <div class="versus">VS</div>
+
+        <button type="button" class="clash-city-btn" id="clashBtnB" onclick="pickClash(1)">
+          <span class="clash-city-name" id="clashNameB">—</span>
+          <span class="clash-city-country" id="clashCountryB">—</span>
+          <span class="clash-revealed-val" id="clashValB"></span>
+        </button>
+      </div>
+
+      <div class="clash-feedback" id="clashFeedback">Нажми на город, в котором выбранный показатель больше!</div>
+
+      <div class="clash-actions">
+        <button type="button" class="primary" id="nextClashBtn" onclick="startNextClash()">Следующая пара городов →</button>
+        <button type="button" class="secondary" onclick="transferPairToManual()">Сравнить эту пару по всем показателям</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  Данные по схеме тегов <span style="color:#6d6f88;font-weight:800">© OpenStreetMap contributors</span>
+</footer>
+
+<script src="cities-data.js"></script>
+<script>
+function transferPairToManual() {
+  if (!clashPair[0] || !clashPair[1]) return;
+  try {
+    window.sessionStorage.setItem('sravni_pair_a', clashPair[0].id);
+    window.sessionStorage.setItem('sravni_pair_b', clashPair[1].id);
+  } catch (e) {}
+  window.location.href = 'manual.html';
+}
+
+(function() {
+  bestStreak = safeGetBestStreak();
+  updateStreakUI();
+  startNextClash();
+})();
+</script>
+</body>
+</html>

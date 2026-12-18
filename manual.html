@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7057f5">
+<title>Ручное сравнение — Сравни города</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="index.html" class="brand-btn" title="На главную страницу" style="text-decoration:none">
+      <img src="logo.png" alt="Логотип Сравни города" class="brand-logo-img" width="88" height="88">
+      <span class="brand-text">
+        <span class="brand-name">Сравни города</span>
+        <span class="brand-sub">Главное меню</span>
+      </span>
+    </a>
+    <div class="db-badge">255 городов · OSM</div>
+  </div>
+</header>
+
+<main class="app-shell">
+  <section class="screen active" id="screenManual" aria-label="Ручное сравнение всех показателей">
+    <div class="screen-bar">
+      <a class="back-btn" href="index.html" style="text-decoration:none">← Главное меню</a>
+      <span class="round-hint">Страница режима: Ручное сравнение</span>
+    </div>
+
+    <div class="manual-card">
+      <div class="manual-head">
+        <h2>Ручное сравнение всех показателей</h2>
+        <p>Введите первые буквы названия города или страны и выберите вариант из подсказок</p>
+      </div>
+
+      <div class="city-picker">
+        <div class="city-box">
+          <label for="cityInputA">Город № 1</label>
+          <div class="city-input-wrap">
+            <input id="cityInputA" placeholder="Например: Мос, Ток, Канб…" autocomplete="off">
+            <button type="button" class="clear-mini" onclick="clearCitySlot(0)" title="Очистить поле 1">✕</button>
+          </div>
+          <div class="selected-meta" id="metaA"></div>
+          <div class="dropdown-list" id="dropA"></div>
+        </div>
+
+        <div class="versus">VS</div>
+
+        <div class="city-box">
+          <label for="cityInputB">Город № 2</label>
+          <div class="city-input-wrap">
+            <input id="cityInputB" placeholder="Например: Бер, Сид, Найр…" autocomplete="off">
+            <button type="button" class="clear-mini" onclick="clearCitySlot(1)" title="Очистить поле 2">✕</button>
+          </div>
+          <div class="selected-meta" id="metaB"></div>
+          <div class="dropdown-list" id="dropB"></div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="primary" id="compareBtn" onclick="runManualComparison(true)">⚡ Сравнить все показатели</button>
+        <button type="button" class="secondary" onclick="pickRandomManualPair()">🎲 Случайная пара</button>
+      </div>
+      <div class="status" id="status" role="status">Выберите два города и нажмите «Сравнить все показатели».</div>
+    </div>
+
+    <section class="results" id="results">
+      <div class="winner-banner">
+        <div>
+          <small>ИТОГ СРАВНЕНИЯ ПО ВСЕМ ПОКАЗАТЕЛЯМ</small>
+          <strong id="winnerText">Ничья!</strong>
+        </div>
+        <div class="winner-cup">🏆</div>
+      </div>
+
+      <div class="result-tabs" role="tablist" aria-label="Разделы результатов">
+        <button type="button" class="res-tab active" id="resTabMetrics" onclick="switchResultTab('metrics')">📊 Карточки (16)</button>
+        <button type="button" class="res-tab" id="resTabChart" onclick="switchResultTab('chart')">📈 График</button>
+        <button type="button" class="res-tab" id="resTabMap" onclick="switchResultTab('map')">🗺️ Карта</button>
+      </div>
+
+      <div class="res-pane active" id="paneMetrics">
+        <div class="metric-grid" id="metricGrid"></div>
+        <p class="note">Показатели сформированы из предзагруженных данных OpenStreetMap для выбранных городов и стран. При отсутствии отдельных тегов в OSM значение равно 0.</p>
+      </div>
+
+      <div class="res-pane" id="paneChart">
+        <div class="panel"><div class="chart-wrap"><canvas id="chart"></canvas></div></div>
+      </div>
+
+      <div class="res-pane" id="paneMap">
+        <div class="panel"><div id="map"></div></div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<footer class="footer">
+  Данные по схеме тегов <span style="color:#6d6f88;font-weight:800">© OpenStreetMap contributors</span>
+</footer>
+
+<script src="cities-data.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+  document.addEventListener('click', function(e) {
+    var t = e && e.target ? e.target : null;
+    var inside = false;
+    while (t) {
+      if (t.className && String(t.className).indexOf('city-box') !== -1) {
+        inside = true;
+        break;
+      }
+      t = t.parentNode;
+    }
+    if (!inside) {
+      var opens = document.querySelectorAll('.dropdown-list.open');
+      for (var i = 0; i < opens.length; i++) opens[i].className = 'dropdown-list';
+    }
+  });
+
+  setupAutocomplete('cityInputA', 'dropA', 0);
+  setupAutocomplete('cityInputB', 'dropB', 1);
+
+  var cityA = null, cityB = null;
+  try {
+    var idA = window.sessionStorage.getItem('sravni_pair_a');
+    var idB = window.sessionStorage.getItem('sravni_pair_b');
+    if (idA) {
+      for (var i = 0; i < CITIES_DB.length; i++) if (CITIES_DB[i].id === idA) cityA = CITIES_DB[i];
+      window.sessionStorage.removeItem('sravni_pair_a');
+    }
+    if (idB) {
+      for (var j = 0; j < CITIES_DB.length; j++) if (CITIES_DB[j].id === idB) cityB = CITIES_DB[j];
+      window.sessionStorage.removeItem('sravni_pair_b');
+    }
+  } catch (e) {}
+
+  if (!cityA) {
+    for (var a = 0; a < CITIES_DB.length; a++) {
+      if (CITIES_DB[a].city === 'Москва' && CITIES_DB[a].country === 'Россия') {
+        cityA = CITIES_DB[a];
+        break;
+      }
+    }
+  }
+  if (!cityB) {
+    for (var b = 0; b < CITIES_DB.length; b++) {
+      if (CITIES_DB[b].city === 'Санкт-Петербург' && CITIES_DB[b].country === 'Россия') {
+        cityB = CITIES_DB[b];
+        break;
+      }
+    }
+  }
+
+  selectCity(0, cityA || CITIES_DB[0]);
+  selectCity(1, cityB || CITIES_DB[1]);
+})();
+</script>
+</body>
+</html>
