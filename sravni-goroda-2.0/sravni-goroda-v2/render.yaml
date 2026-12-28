@@ -1,0 +1,22 @@
+# Free demo. Local SQLite is EPHEMERAL on Render Free.
+# For durable accounts add DATABASE_URL in the dashboard, using a DIRECT PostgreSQL connection.
+services:
+  - type: web
+    name: sravni-goroda
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATA_DIR
+        value: /tmp/sravni-data

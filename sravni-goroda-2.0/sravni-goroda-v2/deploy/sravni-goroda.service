@@ -1,0 +1,24 @@
+[Unit]
+Description=Sravni Goroda realtime game
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sravni
+Group=sravni
+WorkingDirectory=/opt/sravni-goroda
+EnvironmentFile=/etc/sravni-goroda.env
+ExecStart=/usr/bin/node /opt/sravni-goroda/server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/sravni-goroda
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
