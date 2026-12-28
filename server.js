@@ -11,6 +11,7 @@ const { WebSocketServer, WebSocket } = require("ws");
 const { openStore } = require("./lib/store");
 const G = require("./lib/game");
 const Rooms = require("./lib/rooms");
+const C = require("./lib/couriers");
 const own = (map, key) =>
   typeof key === "string" && Object.hasOwn(map, key) ? map[key] : null;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
@@ -47,6 +48,11 @@ async function createApplication(options = {}) {
       "Unsupported database version. Restore a compatible backup.",
     );
   state.rooms ??= {};
+  C.init(state);
+  const courierLoaded = new Map(), courierCameras = new Map();
+  const loadedKey = (r, uid) => r.code + ":" + uid;
+  const isCourierLoaded = (r, uid) => courierLoaded.get(loadedKey(r, uid)) === r.revision;
+  const courierView = (r, uid) => C.view(state, r, uid, online, isCourierLoaded, r && courierCameras.get(r.code)?.revision === r.revision ? courierCameras.get(r.code) : null);
   for (const m of Object.values(state.matches))
     m.settings ??= G.settingsFor(m, config);
   const queue = new Map(),
@@ -63,6 +69,7 @@ async function createApplication(options = {}) {
     Object.values(state.matches).find(
       (m) => m.phase !== "finished" && m.players.includes(uid),
     );
+  const busy = (uid) => !!active(uid) || !!C.active(state, uid);
   const current = (uid) =>
     active(uid) ||
     Object.values(state.matches)
@@ -108,7 +115,7 @@ async function createApplication(options = {}) {
             id,
             nickname: state.users[id].nickname,
             online: online(id),
-            busy: !!active(id) || !!ownerRoom(id),
+            busy: busy(id) || !!ownerRoom(id),
             inRoom: !!ownerRoom(id),
           }
         : null;
@@ -151,13 +158,14 @@ async function createApplication(options = {}) {
     const m = current(uid);
     return {
       type: "state",
+      courier: courierView(C.current(state, uid), uid),
       user: profile(uid),
       onlineUsers: Object.values(state.users)
         .filter((u) => online(u.id))
         .map((u) => ({
           id: u.id,
           nickname: u.nickname,
-          busy: !!active(u.id) || !!ownerRoom(u.id),
+          busy: busy(u.id) || !!ownerRoom(u.id),
           inRoom: !!ownerRoom(u.id),
         })),
       leaderboard: leaderboard(),
@@ -260,8 +268,9 @@ async function createApplication(options = {}) {
             "data:",
             "blob:",
             "https://tile.openstreetmap.org",
+            "https://panoramax.openstreetmap.fr",
           ],
-          connectSrc: ["'self'", "https://tile.openstreetmap.org"],
+          connectSrc: ["'self'", "https://tile.openstreetmap.org", "https://panoramax.openstreetmap.fr"],
           fontSrc: ["'self'"],
           frameAncestors: isProd ? ["'self'"] : ["*"],
           upgradeInsecureRequests: null,
@@ -365,13 +374,13 @@ async function createApplication(options = {}) {
   app.get("/healthz", (req, res) =>
     res.status(healthy && !shuttingDown ? 200 : 503).json({
       ok: healthy && !shuttingDown,
-      version: "3.3.0",
+      version: "3.4.0-test.1",
       storage: store.kind,
     }),
   );
   app.get("/api/config", (req, res) =>
     res.json({
-      version: "3.3.0",
+      version: "3.4.0-test.1",
       roundSec: config.roundMs / 1000,
       targetScore: config.targetScore,
       maxRounds: config.maxRounds,
@@ -393,6 +402,26 @@ async function createApplication(options = {}) {
       },
     }),
   );
+  const couriersEnabled = process.env.COURIERS_ENABLED !== "false";
+  app.get("/api/courier/catalog", (req, res) => res.json({
+    enabled: couriersEnabled, experimental: true, version: C.catalog.version,
+    provider: "Panoramax", captureDate: C.catalog.captureDate,
+    levels: C.LEVELS, signals: C.SIGNALS,
+    routes: C.catalog.routes.map(C.publicRoute),
+  }));
+  app.get("/api/courier/rooms/:code", (req, res) => {
+    const r = own(state.courierRooms, req.params.code);
+    if (!r || r.phase === "finished" || C.expired(r, now()))
+      C.fail("Комната закрыта или срок ссылки истёк.", 404);
+    res.json({ room: C.preview(state, r, online) });
+  });
+  app.get("/api/courier/rooms/:code/map", requireUser, (req, res) => {
+    res.json(C.map(C.get(state, req.params.code, req.auth.uid), req.auth.uid));
+  });
+  app.get("/api/courier/history", requireUser, async (req, res) => {
+    await chain;
+    res.json({rows: state.users[req.auth.uid]?.courierHistory || [], limit: 50});
+  });
   app.get("/api/me", (req, res) =>
     res.json({ user: req.auth ? profile(req.auth.uid) : null }),
   );
@@ -676,7 +705,7 @@ async function createApplication(options = {}) {
       if (i.from === uid || i.to === uid) invites.delete(id);
   }
   function matchPlayers(a, b, options = {}) {
-    if (a === b || active(a) || active(b) || !online(a) || !online(b))
+    if (a === b || busy(a) || busy(b) || !online(a) || !online(b))
       G.fail("Игрок недоступен или уже в матче.", 409);
     queue.delete(a);
     queue.delete(b);
@@ -702,8 +731,47 @@ async function createApplication(options = {}) {
   function command(uid, msg) {
     if (!msg || typeof msg !== "object" || typeof msg.type !== "string")
       G.fail("Некорректное сообщение.");
+    if (typeof msg.type === "string" && msg.type.startsWith("courier_")) {
+      if (msg.type === "courier_create") {
+        if (!couriersEnabled) C.fail("Тестовый режим временно выключен.", 503);
+        if (busy(uid) || ownerRoom(uid)) C.fail("Сначала завершите матч или закройте текущую комнату.");
+        queue.delete(uid); removeInvites(uid);
+        const r = C.create(state, uid, msg, now());
+        return {ok: true, roomCode: r.code};
+      }
+      if (msg.type === "courier_join") {
+        if (!couriersEnabled) C.fail("Тестовый режим временно выключен.", 503);
+        if (busy(uid) || ownerRoom(uid)) C.fail("Сначала завершите матч или закройте текущую комнату.");
+        const r = own(state.courierRooms, msg.code);
+        if (!r) C.fail("Комната не найдена.", 404);
+        if (!online(r.ownerId)) C.fail("Создатель комнаты не в сети. Дождитесь его возвращения.");
+        C.join(state, r, uid, now());
+        queue.delete(uid); removeInvites(uid);
+        return {ok: true, roomCode: r.code};
+      }
+      const r = C.get(state, msg.code, uid);
+      if (msg.type === "courier_role") C.role(r, uid, msg.role, now());
+      else if (msg.type === "courier_ready") {
+        if (!isCourierLoaded(r, uid)) C.fail("Сначала дождитесь загрузки панорамы.");
+        C.ready(r, uid, now(), online);
+      } else if (msg.type === "courier_move" || msg.type === "courier_confirm") {
+        if (!r.players.every(id => isCourierLoaded(r, id))) C.fail("Дождитесь загрузки панорамы у обоих игроков.");
+        if (msg.type === "courier_move") C.move(r, uid, msg, now(), online);
+        else C.confirm(state, r, uid, msg, now(), online);
+      } else if (msg.type === "courier_signal") C.signal(r, uid, msg.signal, now());
+      else if (msg.type === "courier_leave") {
+        C.end(state, r, "leave", now());
+        if (!r.dismissed.includes(uid)) r.dismissed.push(uid);
+        for (const id of r.players) courierLoaded.delete(loadedKey(r, id));
+        courierCameras.delete(r.code);
+      } else if (msg.type === "courier_dismiss") {
+        if (r.phase !== "finished") C.fail("Сначала завершите экспедицию.");
+        if (!r.dismissed.includes(uid)) r.dismissed.push(uid);
+      } else C.fail("Неизвестная команда экспедиции.", 400);
+      return {ok: true};
+    }
     if (msg.type === "room_create") {
-      if (active(uid)) G.fail("Сначала завершите текущий матч.", 409);
+      if (busy(uid)) G.fail("Сначала завершите текущий матч.", 409);
       if (ownerRoom(uid))
         G.fail(
           "У вас уже есть комната. Закройте её перед созданием новой.",
@@ -741,7 +809,7 @@ async function createApplication(options = {}) {
         G.fail("Комната закрыта, уже занята или срок ссылки истёк.", 404);
       if (r.ownerId === uid)
         G.fail("Это ваша комната. Отправьте ссылку другу.", 409);
-      if (active(uid)) G.fail("Вы уже участвуете в матче.", 409);
+      if (busy(uid)) G.fail("Вы уже участвуете в матче.", 409);
       if (!online(r.ownerId))
         G.fail("Создатель комнаты не в сети. Дождитесь его возвращения.", 409);
       const m = matchPlayers(r.ownerId, uid, {
@@ -750,13 +818,13 @@ async function createApplication(options = {}) {
       });
       return { ok: true, matchId: m.id };
     } else if (msg.type === "queue_join") {
-      if (active(uid)) G.fail("Вы уже в матче.", 409);
+      if (busy(uid)) G.fail("Вы уже в матче.", 409);
       removeInvites(uid);
       closeRooms(uid);
       queue.set(uid, now() + config.queueMs);
       const opponent = [...queue.entries()].find(
         ([id, until]) =>
-          id !== uid && until > now() && online(id) && !active(id),
+          id !== uid && until > now() && online(id) && !busy(id),
       )?.[0];
       if (opponent) matchPlayers(opponent, uid);
     } else if (msg.type === "queue_cancel") {
@@ -765,7 +833,7 @@ async function createApplication(options = {}) {
       const to = msg.targetId;
       if (to === uid || !own(state.users, to))
         G.fail("Выберите другого игрока.");
-      if (!online(to) || active(to) || ownerRoom(to) || active(uid))
+      if (!online(to) || busy(to) || ownerRoom(to) || busy(uid))
         G.fail("Игрок не в сети или уже занят.", 409);
       if ([...invites.values()].some((i) => i.from === uid && i.to === to))
         G.fail("Приглашение уже отправлено.", 409);
@@ -864,13 +932,38 @@ async function createApplication(options = {}) {
           return;
         }
         ws.messageTimes = ws.messageTimes.filter((t) => t > now() - 10000);
-        if (ws.messageTimes.length >= 40)
+        if (ws.messageTimes.length >= 60)
           G.fail("Слишком много действий. Подождите.", 429);
         ws.messageTimes.push(now());
         if (msg?.type === "sync") {
           await chain;
           send(ws, snapshot(ws.uid));
           send(ws, { type: "ack", requestId: reqId, ok: true });
+          return;
+        }
+        if (msg?.type === "courier_loaded" || msg?.type === "courier_unloaded" || msg?.type === "courier_camera") {
+          await chain;
+          const r = C.get(state, msg.code, ws.uid);
+          C.expect(r, msg);
+          if (!r.roles[ws.uid] || r.phase === "finished") C.fail("Просмотр сейчас недоступен.");
+          if (msg.type === "courier_loaded" || msg.type === "courier_unloaded") {
+            if (msg.type === "courier_loaded") courierLoaded.set(loadedKey(r, ws.uid), r.revision);
+            else courierLoaded.delete(loadedKey(r, ws.uid));
+            for (const peer of sockets) if (r.players.includes(peer.uid))
+              send(peer, {type: "courier_state", courier: courierView(r, peer.uid)});
+          } else {
+            if (r.roles[ws.uid] !== "courier" || r.phase !== "playing") C.fail("Видом управляет только Курьер.", 403);
+            if (!isCourierLoaded(r, ws.uid)) C.fail("Дождитесь загрузки панорамы.");
+            if (ws.lastCameraAt && now() - ws.lastCameraAt < 300) C.fail("Слишком частая синхронизация камеры.", 429);
+            const camera = C.camera(msg.camera);
+            if (!camera) C.fail("Некорректное направление камеры.", 400);
+            ws.lastCameraAt = now();
+            const frame = {...camera, revision:r.revision, sceneId:r.nodeId};
+            courierCameras.set(r.code, frame);
+            for (const peer of sockets) if (r.players.includes(peer.uid) && peer.uid !== ws.uid)
+              send(peer, {type:"courier_camera", code:r.code, ...frame});
+          }
+          send(ws, {type:"ack", requestId:reqId, ok:true});
           return;
         }
         const answer = await tx(() => command(ws.uid, msg));
@@ -893,6 +986,8 @@ async function createApplication(options = {}) {
         if (!online(ws.uid)) {
           queue.delete(ws.uid);
           removeInvites(ws.uid);
+          const cr = C.current(state, ws.uid);
+          if (cr) courierLoaded.delete(loadedKey(cr, ws.uid));
           const m = active(ws.uid);
           if (m) m.offline[ws.uid] = now() + config.reconnectMs;
         }
@@ -903,7 +998,8 @@ async function createApplication(options = {}) {
     const t = now();
     let needed =
       t - lastGC > 3600000 ||
-      Object.values(state.rooms).some((r) => r.expires <= t);
+      Object.values(state.rooms).some((r) => r.expires <= t) ||
+      Object.values(state.courierRooms).some(r => C.expired(r, t));
     if (
       [...queue.values()].some((x) => x <= t) ||
       [...invites.values()].some((i) => i.expires <= t)
@@ -921,6 +1017,9 @@ async function createApplication(options = {}) {
       needed = true;
     if (!needed) return;
     await tx(() => {
+      C.tick(state, t);
+      for (const code of courierCameras.keys()) if (!state.courierRooms[code] || state.courierRooms[code].phase === "finished") courierCameras.delete(code);
+      for (const key of courierLoaded.keys()) if (!state.courierRooms[key.split(":")[0]]) courierLoaded.delete(key);
       for (const [code, r] of Object.entries(state.rooms))
         if (r.expires <= t) delete state.rooms[code];
       for (const [id, until] of queue) if (until <= t) queue.delete(id);
@@ -1009,7 +1108,7 @@ if (require.main === module) {
     .then(async (service) => {
       const addr = await service.listen();
       console.log(
-        `Сравни города v3.3: port ${addr.port}, storage ${service.storage}`,
+        `Сравни города v3.4-test: port ${addr.port}, storage ${service.storage}`,
       );
       let closing = false;
       for (const sig of ["SIGINT", "SIGTERM"])

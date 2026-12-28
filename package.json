@@ -1,6 +1,6 @@
 {
   "name": "sravni-goroda",
-  "version": "3.3.0",
+  "version": "3.4.0-test.1",
   "private": true,
   "description": "City comparison and server-authoritative realtime multiplayer",
   "main": "server.js",
@@ -8,7 +8,8 @@
     "start": "node server.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "backup": "node scripts/backup.js",
-    "validate-data": "node scripts/validate-data.js"
+    "validate-data": "node scripts/validate-data.js",
+    "validate-couriers": "node scripts/check-couriers.js"
   },
   "engines": {
     "node": ">=22 <25"
@@ -21,6 +22,7 @@
     "express-rate-limit": "8.7.6",
     "helmet": "8.3.1",
     "leaflet": "1.9.4",
+    "pannellum": "2.5.7",
     "pg": "8.23.1",
     "proper-lockfile": "4.1.2",
     "ws": "8.23.4"
