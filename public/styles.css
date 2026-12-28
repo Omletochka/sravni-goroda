@@ -3664,3 +3664,399 @@ dialog::backdrop {
     height: 42px;
   }
 }
+/* 3.3: rooms, personal match history and prominent solo records. */
+.room-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin-bottom: 24px;
+  background: linear-gradient(115deg, var(--lavender), var(--paper) 75%);
+}
+.room-callout h2 {
+  font-size: 27px;
+  margin: 9px 0;
+}
+.room-callout p {
+  margin: 0;
+  max-width: 620px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.room-callout > .btn {
+  flex-shrink: 0;
+}
+.room-wait {
+  max-width: 850px;
+  margin: 0 auto;
+}
+.room-wait .section-title {
+  margin-top: 0;
+  gap: 16px;
+}
+.room-wait h2 {
+  font-size: 26px;
+}
+.room-wait input[readonly] {
+  font-size: 15px;
+  letter-spacing: 0;
+  font-weight: 600;
+  min-width: 0;
+  width: 100%;
+}
+.rules-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 18px 0;
+}
+.rules-badges span {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--lavender);
+  color: var(--purple-dark);
+  font-size: 13px;
+  font-weight: 750;
+}
+.rules-details {
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 12px 0 20px;
+}
+.rules-details summary {
+  cursor: pointer;
+  color: var(--purple-dark);
+  font-weight: 750;
+  padding: 7px 0;
+}
+.rules-details p {
+  margin: 9px 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.room-presence {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.room-selects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 22px 0 10px;
+}
+.room-selects select {
+  width: 100%;
+  font-size: 16px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.room-options {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 16px;
+  margin: 19px 0;
+}
+.room-options legend {
+  padding: 0 7px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.option-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 0 0 12px;
+}
+.option-tools button {
+  font-size: 13px;
+}
+.room-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.room-checks label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.room-checks input {
+  accent-color: var(--purple);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.match-rules {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 17px 21px;
+  margin-bottom: 20px;
+  background: var(--paper);
+}
+.match-rules .rules-details {
+  margin-bottom: 0;
+}
+.match-rules > .tag {
+  font-size: 12px;
+}
+.match-rules .rules-badges {
+  margin: 12px 0 4px;
+}
+.profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.profile-tabs button {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.history-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 23px 0;
+}
+.history-summary > div {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 16px 8px;
+  border-radius: 14px;
+  background: var(--lavender);
+}
+.history-summary strong {
+  font-size: 30px;
+  color: var(--purple-dark);
+}
+.history-summary span {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.history-list {
+  display: grid;
+  gap: 15px;
+  margin-top: 20px;
+}
+.history-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--paper);
+}
+.history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.history-top time {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-outcome {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--purple-dark);
+}
+.history-card[data-outcome="win"] .history-outcome {
+  color: var(--teal);
+}
+.history-opponent {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  margin: 14px 0;
+}
+.history-opponent h3 {
+  font-size: 20px;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.history-opponent > strong {
+  font-size: 32px;
+  white-space: nowrap;
+}
+.history-opponent > strong > span {
+  margin: 0 9px;
+  color: var(--muted);
+}
+.history-card .rules-badges span {
+  font-size: 11px;
+  padding: 6px 9px;
+}
+.history-card .rules-details {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+.duel-scoreboard {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+.duel-scoreboard > div {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  padding: 23px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.duel-scoreboard .duel-current {
+  background: linear-gradient(120deg, var(--lavender), var(--paper));
+  border-color: var(--purple);
+}
+.duel-scoreboard span {
+  font-size: 14px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duel-scoreboard strong {
+  font-size: 64px;
+  line-height: 1.1;
+  letter-spacing: -2px;
+  color: var(--purple-dark);
+  margin: 9px 0;
+}
+.duel-scoreboard .duel-best strong {
+  font-size: 48px;
+  color: var(--gold);
+}
+.duel-scoreboard small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.duel-best .icon {
+  color: var(--gold);
+  width: 21px;
+  height: 21px;
+}
+@media (max-width: 850px) {
+  .room-callout {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .room-callout > .btn {
+    align-self: stretch;
+    justify-content: center;
+  }
+}
+@media (max-width: 580px) {
+  .room-callout {
+    padding: 24px;
+  }
+  .room-callout h2,
+  .room-wait h2 {
+    font-size: 23px;
+  }
+  .room-callout p {
+    font-size: 14px;
+  }
+  .room-selects {
+    gap: 12px;
+  }
+  .room-selects .field {
+    font-size: 13px;
+  }
+  .room-checks {
+    grid-template-columns: 1fr;
+  }
+  .room-options {
+    padding: 12px;
+  }
+  .room-wait {
+    padding: 22px;
+  }
+  .room-wait .section-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .room-wait .actions {
+    align-items: stretch;
+  }
+  .room-wait .actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .rules-badges {
+    gap: 7px;
+  }
+  .rules-badges span {
+    font-size: 11px;
+    padding: 7px 9px;
+  }
+  .rules-details {
+    font-size: 13px;
+  }
+  .profile-tabs button {
+    font-size: 12px;
+    padding: 11px 5px;
+  }
+  .history-card {
+    padding: 15px;
+  }
+  .history-opponent h3 {
+    font-size: 18px;
+  }
+  .history-opponent > strong {
+    font-size: 28px;
+  }
+  .history-top time {
+    font-size: 10px;
+  }
+  .duel-scoreboard {
+    gap: 11px;
+    grid-template-columns: 1.05fr 1fr;
+  }
+  .duel-scoreboard > div {
+    border-radius: 17px;
+    padding: 18px 15px;
+  }
+  .duel-scoreboard strong {
+    font-size: 54px;
+  }
+  .duel-scoreboard .duel-best strong {
+    font-size: 42px;
+  }
+  .duel-scoreboard span {
+    font-size: 12px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .duel-scoreboard small {
+    font-size: 10px;
+  }
+  .duel-best .icon {
+    width: 18px;
+    height: 18px;
+  }
+  .history-summary strong {
+    font-size: 26px;
+  }
+  .history-summary span {
+    font-size: 11px;
+  }
+}

@@ -17,6 +17,10 @@ const S = {
   leaderboard: [],
   online: [],
   match: null,
+  room: null,
+  preview: null,
+  previewCode: "",
+  previewError: "",
   queued: false,
   incoming: [],
   outgoing: [],
@@ -85,6 +89,7 @@ async function api(url, method = "GET", body) {
   if (!r.ok) {
     if (r.status === 401 && S.user) {
       S.user = null;
+      S.room = null;
       S.match = null;
       disconnect();
       header();
@@ -207,6 +212,13 @@ function connect() {
       S.online = m.onlineUsers;
       S.leaderboard = m.leaderboard;
       S.match = m.match;
+      S.room = m.room || null;
+      if (
+        S.match?.source === "room" &&
+        S.match.phase !== "finished" &&
+        roomCode()
+      )
+        history.replaceState(null, "", location.pathname + "#online");
       S.queued = m.queued;
       S.queueUntil = m.queueUntil;
       S.incoming = m.incomingInvites;
@@ -261,6 +273,7 @@ function connect() {
         S.user = (await api("/api/me")).user;
       } catch {}
       if (!S.user) {
+        S.room = null;
         S.match = null;
         S.incoming = [];
         S.outgoing = [];
@@ -322,6 +335,7 @@ function dataNotice() {
 function onlineSignature() {
   return JSON.stringify([
     S.net,
+    S.room,
     S.match,
     S.bot,
     S.online,
@@ -374,6 +388,14 @@ function render() {
       if (selection?.[0] != null) $(focusId).setSelectionRange(...selection);
     } catch {}
   }
+  if (
+    S.route === "online" &&
+    roomCode() &&
+    S.previewCode !== roomCode() &&
+    !S.room &&
+    (!S.match || S.match.phase === "finished")
+  )
+    loadRoomPreview();
   UX.decorate(S.bot || S.match, S.bot ? "me" : S.user?.id);
   tick();
 }
@@ -669,12 +691,13 @@ async function loadSolo(skip = false) {
 }
 function solo() {
   const q = S.solo;
-  return `${pageHead("Дуэль", "Два города и один вопрос. Выбери правильный город и набери серию без ошибок.", "Один игрок")}<div class="game-shell">${!S.user ? `<div class="notice">Без входа можно играть, но рекорд не сохранится в общем рейтинге. <button class="link-btn" data-action="account">Войти</button></div>` : ""}${!q ? `<div class="panel empty">В каждой паре выбери город с большим значением.<div class="duel-actions"><button class="btn duel-next" data-action="solo-next">Начать дуэль ${UX.icon("arrow")}</button></div></div>` : `<div class="badge-line"><span class="tag">Серия: ${q.streak}</span>${S.user ? `<span class="tag">Рекорд: ${S.user.bestDuelStreak}</span>` : ""}</div><div class="question-card duel-question spaced"><div class="eyebrow">${categoryIcon(q.category)} ${esc(q.category.label)}</div><h2 class="question-prompt">${esc(CityQuestions.forCategory(q.category.key).duel)}</h2></div><div class="solo-pair">${q.pair.map((c, i) => `${i ? '<div class="vs">VS</div>' : ""}<button class="solo-city ${q.result?.winner === i ? "winner" : ""}" data-action="solo-answer" data-choice="${i}" ${q.answered ? "disabled" : ""}><span>${esc(c.city)}</span><small>${esc(c.country)}</small>${q.result ? `<strong>${metric(q.result.values[i], q.category)}</strong>` : ""}</button>`).join("")}</div>${q.result ? `<div class="solo-feedback" role="status">${q.result.correct ? "Верно!" : "Не угадал. Начнём новую серию?"} Серия: <b>${q.streak}</b>.</div><div class="duel-actions"><button class="btn duel-next" id="duelNext" data-action="solo-next">Следующая пара ${UX.icon("arrow")}</button><button class="link-btn" data-action="solo-compare">Сравнить эту пару подробнее</button></div>` : ""}`}</div>`;
+  return `${pageHead("Дуэль", "Два города и один вопрос. Выбери правильный город и набери серию без ошибок.", "Один игрок")}<div class="game-shell">${duelStats()}${!S.user ? `<div class="notice">Без входа можно играть, но рекорд не сохранится в общем рейтинге. <button class="link-btn" data-action="account">Войти</button></div>` : ""}${!q ? `<div class="panel empty">В каждой паре выбери город с большим значением.<div class="duel-actions"><button class="btn duel-next" data-action="solo-next">Начать дуэль ${UX.icon("arrow")}</button></div></div>` : `<div class="question-card duel-question spaced"><div class="eyebrow">${categoryIcon(q.category)} ${esc(q.category.label)}</div><h2 class="question-prompt">${esc(CityQuestions.forCategory(q.category.key).duel)}</h2></div><div class="solo-pair">${q.pair.map((c, i) => `${i ? '<div class="vs">VS</div>' : ""}<button class="solo-city ${q.result?.winner === i ? "winner" : ""}" data-action="solo-answer" data-choice="${i}" ${q.answered ? "disabled" : ""}><span>${esc(c.city)}</span><small>${esc(c.country)}</small>${q.result ? `<strong>${metric(q.result.values[i], q.category)}</strong>` : ""}</button>`).join("")}</div>${q.result ? `<div class="solo-feedback" role="status">${q.result.correct ? "Верно!" : "Не угадал. Начнём новую серию?"} Серия: <b>${q.streak}</b>.</div><div class="duel-actions"><button class="btn duel-next" id="duelNext" data-action="solo-next">Следующая пара ${UX.icon("arrow")}</button><button class="link-btn" data-action="solo-compare">Сравнить эту пару подробнее</button></div>` : ""}`}</div>`;
 }
 
 async function soloAnswer(choice) {
   const q = S.solo;
   if (!q || q.answered) return;
+  const previousBest = S.user ? S.user.bestDuelStreak : guestBest();
   try {
     let result;
     if (q.guest) {
@@ -688,11 +711,20 @@ async function soloAnswer(choice) {
         choice,
       });
     UX.play(result.correct ? "win" : "lose");
+    q.newRecord = result.correct && result.streak > previousBest;
+    if (q.guest) {
+      S.guestDuelBest = Math.max(previousBest, result.streak);
+      try {
+        localStorage.setItem("sg.duel.best.v1", String(S.guestDuelBest));
+      } catch {}
+    }
     q.answered = true;
     q.result = result;
     q.streak = result.streak;
-    if (S.user)
+    if (S.user) {
       S.user.bestDuelStreak = Math.max(S.user.bestDuelStreak, q.streak);
+      S.user.duelStreak = q.streak;
+    }
     render();
     $("duelNext")?.focus({ preventScroll: true });
   } catch (e) {
@@ -700,13 +732,151 @@ async function soloAnswer(choice) {
   }
 }
 function person(u, action = "invite") {
-  return `<div class="player-row"><div class="player-name"><span class="avatar" aria-hidden="true">${esc(u.nickname.slice(0, 1).toLocaleUpperCase())}</span><div><b>${esc(u.nickname)}</b><small>${u.busy ? "В матче" : u.online === false ? "Не в сети" : "В сети"}</small></div></div>${action === "invite" ? `<button class="btn secondary small" data-action="invite" data-id="${u.id}" ${u.busy || u.online === false || S.net !== "connected" ? "disabled" : ""}>Пригласить</button>` : action === "friend" ? `<button class="btn secondary small" data-action="friend-request" data-id="${u.id}">Добавить</button>` : ""}</div>`;
+  return `<div class="player-row"><div class="player-name"><span class="avatar" aria-hidden="true">${esc(u.nickname.slice(0, 1).toLocaleUpperCase())}</span><div><b>${esc(u.nickname)}</b><small>${u.inRoom ? "В комнате" : u.busy ? "В матче" : u.online === false ? "Не в сети" : "В сети"}</small></div></div>${action === "invite" ? `<button class="btn secondary small" data-action="invite" data-id="${u.id}" ${u.busy || u.online === false || S.net !== "connected" ? "disabled" : ""}>Пригласить</button>` : action === "friend" ? `<button class="btn secondary small" data-action="friend-request" data-id="${u.id}">Добавить</button>` : ""}</div>`;
 }
+function roomCode() {
+  return (
+    new URLSearchParams(location.hash.split("?")[1] || "").get("room") || ""
+  );
+}
+function roomLink(code) {
+  return (
+    location.origin +
+    location.pathname +
+    "#online?" +
+    new URLSearchParams({ room: code })
+  );
+}
+function rulesMarkup(settings, expanded = false) {
+  if (!settings) return "";
+  const names = settings.categories.map(
+    (k) => S.categories.find((c) => c.key === k)?.label || k,
+  );
+  return `<div class="rules-badges"><span>${settings.roundSec} сек. на ответ</span><span>До ${settings.targetScore} очков</span><span>Не более ${settings.maxRounds || 30} раундов</span></div><details class="rules-details" ${expanded ? "open" : ""}><summary>Категории и регионы</summary><p><b>Категории:</b> ${esc(names.length === S.categories.length ? "Все " + names.length : names.join(", "))}</p><p><b>Регионы:</b> ${esc(settings.regions.length === S.config.roomOptions.regions.length ? "Весь мир" : settings.regions.join(", "))}</p></details>`;
+}
+function roomCallout() {
+  return `<section class="panel room-callout"><div><span class="eyebrow">Своя игра · 1×1</span><h2>Позови друга по ссылке</h2><p>Выбери категории, регионы и темп игры. Друг увидит правила перед входом в матч.</p></div><button class="btn" data-action="room-setup">${UX.icon("users")} Создать комнату</button></section>`;
+}
+function roomSetup() {
+  if (!S.user) return auth();
+  if (S.net !== "connected") {
+    toast("Дождитесь подключения к серверу.");
+    return;
+  }
+  modal(
+    "Комната для друга",
+    `<p class="muted">Эти настройки действуют только в комнате по ссылке. Обычный поиск не меняется.</p><form id="roomForm"><div class="room-selects"><label class="field" for="roomSeconds">Время на ответ<select id="roomSeconds" name="roundSec">${S.config.roomOptions.roundSec.map((n) => `<option value="${n}" ${n === 25 ? "selected" : ""}>${n} секунд</option>`).join("")}</select></label><label class="field" for="roomTarget">Победный счёт<select id="roomTarget" name="targetScore">${S.config.roomOptions.targetScore.map((n) => `<option value="${n}" ${n === 10 ? "selected" : ""}>До ${n} очков</option>`).join("")}</select></label></div><fieldset class="room-options"><legend>Категории</legend><p class="small-text muted">Выбери хотя бы одну.</p><div class="option-tools"><button type="button" class="link-btn" data-action="room-select-all" data-field="categories">Выбрать все</button><button type="button" class="link-btn" data-action="room-select-none" data-field="categories">Снять выбор</button></div><div class="room-checks">${S.categories.map((c) => `<label><input type="checkbox" name="categories" value="${esc(c.key)}" checked><span>${esc(c.label)}</span></label>`).join("")}</div></fieldset><fieldset class="room-options"><legend>Регионы городов</legend><div class="option-tools"><button type="button" class="link-btn" data-action="room-select-all" data-field="regions">Выбрать все</button><button type="button" class="link-btn" data-action="room-select-none" data-field="regions">Снять выбор</button></div><div class="room-checks">${S.config.roomOptions.regions.map((region) => `<label><input type="checkbox" name="regions" value="${esc(region)}" checked><span>${esc(region)}</span></label>`).join("")}</div></fieldset><p class="small-text muted">Матч начинается после входа друга. Ссылка работает ${Math.round(S.config.roomOptions.expirySec / 60)} минут и принимает одного соперника. При равном счёте после 30 раундов — ничья.</p><button class="btn full" type="submit">Создать ссылку ${UX.icon("arrow")}</button><div class="error" id="roomError" role="alert"></div></form>`,
+  );
+}
+async function loadRoomPreview(force = false) {
+  const code = roomCode();
+  if (!code || S.room?.code === code || (!force && S.previewCode === code))
+    return;
+  S.previewCode = code;
+  S.previewLoading = true;
+  S.preview = null;
+  S.previewError = "";
+  try {
+    const data = await api("/api/rooms/" + encodeURIComponent(code));
+    if (roomCode() !== code) return;
+    S.preview = data.room;
+  } catch (e) {
+    if (roomCode() === code) S.previewError = e.message;
+  } finally {
+    if (roomCode() === code) {
+      S.previewLoading = false;
+      if (S.route === "online") render();
+    }
+  }
+}
+function roomLanding() {
+  const owned = S.room,
+    code = roomCode(),
+    r = owned || S.preview;
+  const heading = pageHead(
+    owned ? "Комната для друга" : "Приглашение в матч",
+    owned
+      ? "Отправь ссылку другу и оставайся на этой странице."
+      : "Проверь правила комнаты перед входом.",
+    "Своя игра · 1×1",
+  );
+  if (!r)
+    return `${heading}<section class="panel room-wait" aria-live="polite"><h2>${S.previewError ? "Не удалось открыть комнату" : "Открываем приглашение…"}</h2>${S.previewError ? `<p>${esc(S.previewError)}</p><div class="actions"><button class="btn secondary" data-action="room-refresh">Проверить снова</button><button class="link-btn" data-action="room-back">В лобби</button></div>` : '<p class="muted">Получаем правила с сервера.</p>'}</section>`;
+  return `${heading}${owned && code && code !== owned.code ? '<div class="notice">У тебя уже есть своя комната. Закрой её, чтобы открыть это приглашение.</div>' : ""}<section class="panel room-wait"><div class="section-title"><h2>${owned ? "Ждём друга" : esc(r.host.nickname) + " приглашает сыграть"}</h2><span class="tag">1 / 2 игрока</span></div>${rulesMarkup(r.settings, true)}<p class="small-text muted">Срок ссылки: ещё <span data-until="${r.expires}"></span> сек.</p>${owned ? `<label class="field" for="roomLink">Ссылка для друга<input id="roomLink" readonly value="${esc(roomLink(r.code))}"></label><div class="actions"><button class="btn" data-action="room-copy">Скопировать ссылку</button><button class="btn secondary" data-action="room-cancel" ${S.net !== "connected" ? "disabled" : ""}>Закрыть комнату</button></div><p class="room-presence" role="status">${S.net === "connected" ? "Ты на связи. Матч начнётся, когда друг нажмёт «Вступить в матч»." : "Восстанавливаем связь. Ссылка сохранена, но для начала матча оба игрока должны быть онлайн."}</p>` : `<p class="room-presence">${r.host.online ? "Создатель комнаты в сети." : "Создатель сейчас не в сети. Он должен вернуться, чтобы начать матч."}</p>${!S.user ? `<p>Войди или создай аккаунт. Приглашение останется открытым.</p><button class="btn" data-action="account">Войти и продолжить</button>` : `<button class="btn" data-action="room-join" data-code="${esc(code)}" ${S.net !== "connected" ? "disabled" : ""}>Вступить в матч ${UX.icon("arrow")}</button>`}<div class="actions spaced"><button class="link-btn" data-action="room-refresh">Обновить состояние</button><button class="link-btn" data-action="room-back">Не сейчас</button></div>`}</section>`;
+}
+function profileTabs(active) {
+  return `<div class="auth-tabs profile-tabs"><button class="${active === "profile" ? "active" : ""}" data-action="profile">Профиль</button><button class="${active === "history" ? "active" : ""}" data-action="history">История игр</button><button class="${active === "friends" ? "active" : ""}" data-action="friends">Друзья (${S.user?.friends.length || 0})</button></div>`;
+}
+async function matchHistory() {
+  if (!S.user) return auth();
+  accountTab = "history";
+  const uid = S.user.id;
+  const generation = (S.historyGeneration || 0) + 1;
+  S.historyGeneration = generation;
+  modal(
+    "История игр",
+    `${profileTabs("history")}<div id="historyContent" aria-live="polite"><p class="muted">Загружаем завершённые матчи…</p></div>`,
+  );
+  try {
+    const data = await api("/api/history");
+    if (
+      S.user?.id !== uid ||
+      generation !== S.historyGeneration ||
+      !$("historyContent")
+    )
+      return;
+    const rows = data.rows,
+      wins = rows.filter((r) => r.outcome === "win").length,
+      losses = rows.filter((r) => r.outcome === "loss").length,
+      draws = rows.length - wins - losses;
+    const date = new Intl.DateTimeFormat("ru-RU", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const reasons = {
+      score: "Победный счёт",
+      round_limit: "Предел раундов",
+      leave: "Выход из матча",
+      disconnect: "Разрыв связи",
+      idle: "Ожидание готовности истекло",
+    };
+    $("historyContent").innerHTML =
+      `${rows.length ? `<div class="history-summary"><div><strong>${wins}</strong><span>Побед</span></div><div><strong>${losses}</strong><span>Поражений</span></div><div><strong>${draws}</strong><span>Ничьих</span></div></div>` : ""}<p class="small-text muted">Последние ${data.limit} завершённых сетевых матчей. Тренировка с компьютером сюда не входит.</p>${rows.length ? `<div class="history-list">${rows.map((row) => `<article class="history-card" data-outcome="${row.outcome}"><div class="history-top"><span class="history-outcome">${{ win: "Победа", loss: "Поражение", draw: "Ничья" }[row.outcome]}</span><time datetime="${new Date(row.finishedAt).toISOString()}">${esc(date.format(row.finishedAt))}</time></div><div class="history-opponent"><div><small class="muted">Соперник</small><h3>${esc(row.opponent.nickname)}</h3></div><strong aria-label="Ваш счёт ${row.myScore}, счёт соперника ${row.opponentScore}">${row.myScore}<span>:</span>${row.opponentScore}</strong></div><p class="small-text muted">${row.source === "room" ? "Комната по ссылке" : "Обычный матч"} · Раундов: ${row.rounds} · ${esc(reasons[row.reason] || "Матч завершён")}</p>${rulesMarkup(row.settings)}</article>`).join("")}</div>` : '<div class="empty">Матчей пока нет. Сыграй с другом или найди соперника — результат появится здесь.</div>'}<button class="link-btn spaced" data-action="history">Обновить историю</button>`;
+  } catch (e) {
+    if ($("historyContent"))
+      $("historyContent").innerHTML =
+        `<p class="error" role="alert">${esc(e.message)}</p><button class="btn secondary" data-action="history">Повторить</button>`;
+  }
+}
+function guestBest() {
+  try {
+    const n = Number(localStorage.getItem("sg.duel.best.v1"));
+    return Math.max(
+      Number.isSafeInteger(n) && n >= 0 ? n : 0,
+      S.guestDuelBest || 0,
+    );
+  } catch {
+    return S.guestDuelBest || 0;
+  }
+}
+function duelStats() {
+  const streak = S.solo?.streak ?? S.user?.duelStreak ?? 0,
+    best = S.user ? S.user.bestDuelStreak : guestBest();
+  return `<section class="duel-scoreboard" aria-label="Серия побед и рекорд"><div class="duel-current"><span>Побед подряд</span><strong id="duelStreak" aria-live="polite">${streak}</strong><small>${streak ? "Продолжай серию" : "Каждый верный ответ — ещё одна победа"}</small></div><div class="duel-best"><span>${UX.icon("trophy")} Личный рекорд</span><strong id="duelBest">${best}</strong><small>${S.solo?.newRecord ? "Новый рекорд!" : S.user ? "Сохранён в аккаунте" : "В этом браузере"}</small></div></section>`;
+}
+
 function online() {
-  const m = S.bot || S.match;
-  if (m) return game(m, !!S.bot);
+  const code = roomCode();
+  if (S.bot && !code && !S.room) return game(S.bot, true);
+  if (S.match && (S.match.phase !== "finished" || !code) && !S.room)
+    return game(S.match, false);
+  if (S.room || code) return roomLanding();
+  if (S.bot) return game(S.bot, true);
   const others = S.online.filter((u) => u.id !== S.user?.id);
-  return `${pageHead("Мультиплеер", "Угадайте показатель одного и того же города за " + S.config.roundSec + " секунд. Кто ближе — получает очко. Матч до " + S.config.targetScore + " очков; максимум " + (S.config.maxRounds || 30) + " раундов, затем итог по счёту (при равенстве — ничья).", "Настоящий онлайн · 1×1")}${!S.user ? `<div class="panel"><h2>Встретимся в лобби?</h2><p class="muted">Создайте аккаунт или войдите. Друг открывает тот же адрес сайта на своём устройстве — после этого можно отправить приглашение.</p><div class="actions"><button class="btn" data-action="account">Войти / Регистрация →</button><button class="btn secondary" data-action="bot-start">Сначала попробовать с ботом</button></div></div>` : `${S.net !== "connected" ? `<div class="notice warn" role="status">Соединение с игровым сервером восстанавливается. Поиск и приглашения будут доступны после подключения. <button class="link-btn" data-action="reconnect">Повторить сейчас</button></div>` : ""}<div class="lobby-grid"><section class="panel"><span class="mode-icon">${UX.icon("users")}</span><h2 class="spaced">Новый соперник</h2><p class="small-text muted">Подберём другого игрока, который тоже начал поиск. Другой вкладкой того же аккаунта играть против себя нельзя.</p>${S.queued ? `<div class="searching" role="status"><div class="matchmaking-orbit" aria-hidden="true"><i>A</i><span></span><i>B</i></div><p><b>Ищем соперника…</b><br>Осталось <span data-until="${S.queueUntil}"></span> сек.</p><button class="btn secondary" data-action="queue-cancel">Отменить поиск</button></div>` : `<button class="btn full" data-action="queue-join" ${S.net !== "connected" ? "disabled" : ""}>Найти игрока →</button>`}<button class="link-btn spaced" data-action="bot-start">Тренировка с компьютером · без рейтинга</button></section><section class="panel"><div class="section-title" style="margin-top:0"><h2>Игроки онлайн</h2><span class="tag">${others.length}</span></div><div class="players">${others.length ? others.map((u) => person(u)).join("") : `<div class="empty">Пока здесь только вы.<br>Отправьте другу адрес сайта и попросите войти в аккаунт.</div>`}</div><button class="link-btn spaced" data-action="friends">Мои друзья ↗</button></section></div>${S.incoming.map((i) => `<div class="invite-card"><p><b>${esc(i.fromNick)}</b> приглашает вас в матч. Приглашение истечёт через <span data-until="${i.expires}"></span> сек.</p><div class="actions"><button class="btn small" data-action="invite-accept" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Принять</button><button class="btn secondary small" data-action="invite-decline" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Отклонить</button></div></div>`).join("")}${S.outgoing.map((i) => `<div class="notice"><b>${esc(i.toNick)}</b> получил приглашение. Ждём ответа… <button class="link-btn" data-action="invite-cancel" data-id="${i.id}">Отменить</button></div>`).join("")}`}${dataNotice()}`;
+  return `${pageHead("Мультиплеер", "Угадайте показатель одного и того же города за " + S.config.roundSec + " секунд. Кто ближе — получает очко. Матч до " + S.config.targetScore + " очков; максимум " + (S.config.maxRounds || 30) + " раундов, затем итог по счёту (при равенстве — ничья).", "Настоящий онлайн · 1×1")}${roomCallout()}${!S.user ? `<div class="panel"><h2>Встретимся в лобби?</h2><p class="muted">Создайте аккаунт или войдите. Друг открывает тот же адрес сайта на своём устройстве — после этого можно отправить приглашение.</p><div class="actions"><button class="btn" data-action="account">Войти / Регистрация →</button><button class="btn secondary" data-action="bot-start">Сначала попробовать с ботом</button></div></div>` : `${S.net !== "connected" ? `<div class="notice warn" role="status">Соединение с игровым сервером восстанавливается. Поиск и приглашения будут доступны после подключения. <button class="link-btn" data-action="reconnect">Повторить сейчас</button></div>` : ""}<div class="lobby-grid"><section class="panel"><span class="mode-icon">${UX.icon("users")}</span><h2 class="spaced">Новый соперник</h2><p class="small-text muted">Подберём другого игрока, который тоже начал поиск. Другой вкладкой того же аккаунта играть против себя нельзя.</p>${S.queued ? `<div class="searching" role="status"><div class="matchmaking-orbit" aria-hidden="true"><i>A</i><span></span><i>B</i></div><p><b>Ищем соперника…</b><br>Осталось <span data-until="${S.queueUntil}"></span> сек.</p><button class="btn secondary" data-action="queue-cancel">Отменить поиск</button></div>` : `<button class="btn full" data-action="queue-join" ${S.net !== "connected" ? "disabled" : ""}>Найти игрока →</button>`}<button class="link-btn spaced" data-action="bot-start">Тренировка с компьютером · без рейтинга</button></section><section class="panel"><div class="section-title" style="margin-top:0"><h2>Игроки онлайн</h2><span class="tag">${others.length}</span></div><div class="players">${others.length ? others.map((u) => person(u)).join("") : `<div class="empty">Пока здесь только вы.<br>Отправьте другу адрес сайта и попросите войти в аккаунт.</div>`}</div><button class="link-btn spaced" data-action="friends">Мои друзья ↗</button></section></div>${S.incoming.map((i) => `<div class="invite-card"><p><b>${esc(i.fromNick)}</b> приглашает вас в матч. Приглашение истечёт через <span data-until="${i.expires}"></span> сек.</p><div class="actions"><button class="btn small" data-action="invite-accept" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Принять</button><button class="btn secondary small" data-action="invite-decline" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Отклонить</button></div></div>`).join("")}${S.outgoing.map((i) => `<div class="notice"><b>${esc(i.toNick)}</b> получил приглашение. Ждём ответа… <button class="link-btn" data-action="invite-cancel" data-id="${i.id}">Отменить</button></div>`).join("")}`}${dataNotice()}`;
 }
 function game(m, isBot) {
   const myId = isBot ? "me" : S.user?.id,
@@ -721,7 +891,7 @@ function game(m, isBot) {
     Math.round(m.question.max / 3 / m.question.step) * m.question.step;
   let offline = m.offline?.[opp.id];
   const disconnected = !isBot && S.net !== "connected";
-  return `${pageHead(isBot ? "Тренировка с компьютером" : "Мультиплеер", isBot ? "Компьютер генерирует свой ответ. Это отдельная локальная тренировка, не PvP." : "Угадай число точнее соперника. На каждый вопрос — " + S.config.roundSec + " секунд.", isBot ? "БОТ · без рейтинга" : "Раунд " + m.round)}<div class="game-shell">${disconnected ? `<div class="notice warn">Связь прервана. Отправка недоступна, матч восстановится после подключения. Действует время на возвращение.</div>` : ""}${offline ? `<div class="notice warn" role="status">${esc(opp.nickname)} потерял соединение. На возвращение осталось <span data-until="${offline}"></span> сек.</div>` : ""}<div class="scoreboard"><div class="score-person"><span class="score-avatar" aria-hidden="true">${esc(me.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>ВЫ · ${esc(me.nickname)}</span><strong id="myScore">${m.scores[myId] || 0}</strong></div><div class="score-center"><small>До ${m.targetScore} очков · раунд ${m.round}</small><div id="gameTimer" class="timer" data-phase="${m.phase}" data-start="${m.startAt}" data-deadline="${m.deadline}"></div><div class="timer-track" aria-hidden="true"><span id="timerProgress"></span></div></div><div class="score-person opponent"><span class="score-avatar" aria-hidden="true">${esc(opp.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>${esc(opp.nickname)}${isBot ? " · БОТ" : ""}</span><strong id="oppScore">${m.scores[opp.id] || 0}</strong></div></div><div class="question-card pvp-question"><div class="eyebrow">${categoryIcon(cat)} ${esc(cat.label)}</div><h2 class="question-city" id="gameCity">${esc(m.question.city.city)}</h2><p class="question-country">${esc(m.question.city.country)}</p><h3 class="question-prompt" id="gameQuestion">${esc(CityQuestions.forCategory(cat.key).multi)}</h3><div class="question-unit" id="gameUnit">${esc(CityQuestions.forCategory(cat.key).hint)}</div></div>${m.phase === "round" ? (m.myAnswer !== null ? `<div class="wait-box" role="status">✓ Ваш ответ <b>${metric(m.myAnswer, cat)}</b> принят.<br>${m.opponentSubmitted ? "Считаем результат…" : "Ждём ответ соперника или окончание времени."}</div>` : `<div class="panel"><form id="answerForm" class="answer-box"><label class="small-text muted" for="answerInput">${esc(CityQuestions.forCategory(cat.key).answerLabel)} · от 0 до ${fmt(m.question.max, cat)} ${cat.unit}</label><div class="number-entry"><input id="answerInput" aria-describedby="gameQuestion gameUnit" type="number" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" required inputmode="${cat.decimals ? "decimal" : "numeric"}" ${disconnected ? "disabled" : ""}><span>${cat.unit}</span></div><label class="sr-only" for="answerSlider">Выбрать ответ ползунком</label><input id="answerSlider" type="range" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" ${disconnected ? "disabled" : ""}><div class="range-ends"><span>0 ${cat.unit}</span><span>${fmt(m.question.max, cat)} ${cat.unit}</span></div><button id="answerSubmit" class="btn" type="submit" ${disconnected ? "disabled" : ""}>Подтвердить ответ →</button><p class="small-text muted spaced">Один ответ за раунд. После подтверждения изменить его нельзя.</p><div id="answerError" class="error" role="alert"></div></form></div>`) : roundResult(m, myId, opp, isBot)}<div class="game-foot"><span>${isBot ? "Локальная тренировка" : "Синхронизация с сервером"} · ${S.config.roundSec} секунд на раунд</span>${m.phase !== "finished" ? `<button class="link-btn" data-action="leave-match">Выйти из матча</button>` : ""}</div>${dataNotice()}</div>`;
+  return `${pageHead(isBot ? "Тренировка с компьютером" : "Мультиплеер", isBot ? "Компьютер генерирует свой ответ. Это отдельная локальная тренировка, не PvP." : "Угадай число точнее соперника. На каждый вопрос — " + (m.roundSec || S.config.roundSec) + " секунд.", isBot ? "БОТ · без рейтинга" : "Раунд " + m.round)}<div class="game-shell">${!isBot && m.source === "room" ? `<section class="match-rules" aria-label="Правила комнаты"><span class="tag">Комната по ссылке</span>${rulesMarkup(m.settings)}</section>` : ""}${disconnected ? `<div class="notice warn">Связь прервана. Отправка недоступна, матч восстановится после подключения. Действует время на возвращение.</div>` : ""}${offline ? `<div class="notice warn" role="status">${esc(opp.nickname)} потерял соединение. На возвращение осталось <span data-until="${offline}"></span> сек.</div>` : ""}<div class="scoreboard"><div class="score-person"><span class="score-avatar" aria-hidden="true">${esc(me.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>ВЫ · ${esc(me.nickname)}</span><strong id="myScore">${m.scores[myId] || 0}</strong></div><div class="score-center"><small>До ${m.targetScore} очков · раунд ${m.round}</small><div id="gameTimer" class="timer" data-phase="${m.phase}" data-start="${m.startAt}" data-deadline="${m.deadline}"></div><div class="timer-track" aria-hidden="true"><span id="timerProgress"></span></div></div><div class="score-person opponent"><span class="score-avatar" aria-hidden="true">${esc(opp.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>${esc(opp.nickname)}${isBot ? " · БОТ" : ""}</span><strong id="oppScore">${m.scores[opp.id] || 0}</strong></div></div><div class="question-card pvp-question"><div class="eyebrow">${categoryIcon(cat)} ${esc(cat.label)}</div><h2 class="question-city" id="gameCity">${esc(m.question.city.city)}</h2><p class="question-country">${esc(m.question.city.country)}</p><h3 class="question-prompt" id="gameQuestion">${esc(CityQuestions.forCategory(cat.key).multi)}</h3><div class="question-unit" id="gameUnit">${esc(CityQuestions.forCategory(cat.key).hint)}</div></div>${m.phase === "round" ? (m.myAnswer !== null ? `<div class="wait-box" role="status">✓ Ваш ответ <b>${metric(m.myAnswer, cat)}</b> принят.<br>${m.opponentSubmitted ? "Считаем результат…" : "Ждём ответ соперника или окончание времени."}</div>` : `<div class="panel"><form id="answerForm" class="answer-box"><label class="small-text muted" for="answerInput">${esc(CityQuestions.forCategory(cat.key).answerLabel)} · от 0 до ${fmt(m.question.max, cat)} ${cat.unit}</label><div class="number-entry"><input id="answerInput" aria-describedby="gameQuestion gameUnit" type="number" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" required inputmode="${cat.decimals ? "decimal" : "numeric"}" ${disconnected ? "disabled" : ""}><span>${cat.unit}</span></div><label class="sr-only" for="answerSlider">Выбрать ответ ползунком</label><input id="answerSlider" type="range" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" ${disconnected ? "disabled" : ""}><div class="range-ends"><span>0 ${cat.unit}</span><span>${fmt(m.question.max, cat)} ${cat.unit}</span></div><button id="answerSubmit" class="btn" type="submit" ${disconnected ? "disabled" : ""}>Подтвердить ответ →</button><p class="small-text muted spaced">Один ответ за раунд. После подтверждения изменить его нельзя.</p><div id="answerError" class="error" role="alert"></div></form></div>`) : roundResult(m, myId, opp, isBot)}<div class="game-foot"><span>${isBot ? "Локальная тренировка" : "Синхронизация с сервером"} · ${m.roundSec || S.config.roundSec} секунд на раунд</span>${m.phase !== "finished" ? `<button class="link-btn" data-action="leave-match">Выйти из матча</button>` : ""}</div>${dataNotice()}</div>`;
 }
 function roundResult(m, myId, opp, isBot) {
   const r = m.result,
@@ -768,7 +938,7 @@ function roundResult(m, myId, opp, isBot) {
           )
           .join("")}</div>`
       : ""
-  }${finished ? `<div class="final-score" aria-label="Итоговый счёт">${m.scores[myId]}<span>:</span>${m.scores[opp.id]}</div><div class="actions" style="justify-content:center"><button class="btn" data-action="dismiss-match">Вернуться в лобби →</button>${!isBot && S.online.some((u) => u.id === opp.id && !u.busy) ? `<button class="btn secondary" data-action="rematch" data-id="${opp.id}">Предложить реванш</button>` : ""}${!isBot && !S.user?.friends.some((f) => f.id === opp.id) ? `<button class="btn secondary" data-action="friend-request" data-id="${opp.id}">Добавить в друзья</button>` : ""}</div>` : m.ready.includes(myId) ? `<div class="wait-box">Вы готовы. Ждём соперника…</div>` : `<button class="btn" data-action="ready-round" ${!isBot && S.net !== "connected" ? "disabled" : ""}>Готов к следующему раунду →</button><p class="small-text muted spaced">Следующий раунд начнётся, когда готовы оба. Ожидание — до 2 минут.</p>`}</section>`;
+  }${finished ? `<div class="final-score" aria-label="Итоговый счёт">${m.scores[myId]}<span>:</span>${m.scores[opp.id]}</div><div class="actions" style="justify-content:center"><button class="btn" data-action="dismiss-match">Вернуться в лобби →</button>${!isBot && S.online.some((u) => u.id === opp.id && !u.busy) ? `<button class="btn secondary" data-action="rematch" data-id="${opp.id}">${m.source === "room" ? "Реванш · обычные правила" : "Предложить реванш"}</button>` : ""}${!isBot && !S.user?.friends.some((f) => f.id === opp.id) ? `<button class="btn secondary" data-action="friend-request" data-id="${opp.id}">Добавить в друзья</button>` : ""}</div>` : m.ready.includes(myId) ? `<div class="wait-box">Вы готовы. Ждём соперника…</div>` : `<button class="btn" data-action="ready-round" ${!isBot && S.net !== "connected" ? "disabled" : ""}>Готов к следующему раунду →</button><p class="small-text muted spaced">Следующий раунд начнётся, когда готовы оба. Ожидание — до 2 минут.</p>`}</section>`;
 }
 function resultScale(m, myId, oppId) {
   const r = m.result,
@@ -959,7 +1129,7 @@ function modal(title, html) {
 function about() {
   modal(
     "О данных и правилах",
-    `<div class="about-copy"><h3>Данные городов</h3><p>${esc(S.config.dataset.source)}</p><p>Источник: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a>. Вопросы и сравнения используют значения из загруженного файла. Набор не обновляется автоматически при изменениях на карте.</p><p>Ноль означает нулевое значение; отсутствие данных показывается отдельно. Количество объектов зависит от границ выгрузки и наполненности OpenStreetMap. Население не используется: здесь сравниваются абсолютные числа.</p><h3>Мультиплеер</h3><ul><li>Один город и вопрос для обоих участников, ${S.config.roundSec} секунд на ответ.</li><li>Очко получает тот, чьё число ближе к значению в файле. При равной ошибке — ничья.</li><li>Если ответил только один игрок, очко получает он. Если никто не ответил — ничья.</li><li>Следующий раунд начинается после готовности обоих игроков. Матч до ${S.config.targetScore} очков; максимум ${S.config.maxRounds || 30} раундов, затем итог по счёту.</li><li>На возвращение после обрыва связи — ${S.config.reconnectSec} секунд. Кнопка выхода завершает матч сразу.</li></ul><h3>Аккаунт</h3><p>На сервере сохраняются логин, ник, защищённый хеш пароля, результаты и друзья. Email не собирается, восстановления пароля письмом нет. Сохрани пароль в менеджере паролей.</p><h3>Карта, тема и звук</h3><p>Карта: © OpenStreetMap contributors; библиотека Leaflet. Оформление и звук переключаются кнопками в шапке. В настройках есть громкость и уменьшение движения. Звук начинает работать после первого нажатия на страницу, если браузер разрешает воспроизведение.</p></div>`,
+    `<div class="about-copy"><h3>Данные городов</h3><p>${esc(S.config.dataset.source)}</p><p>Источник: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors, ODbL</a>. Вопросы и сравнения используют значения из загруженного файла. Набор не обновляется автоматически при изменениях на карте.</p><p>Ноль означает нулевое значение; отсутствие данных показывается отдельно. Количество объектов зависит от границ выгрузки и наполненности OpenStreetMap. Население не используется: здесь сравниваются абсолютные числа.</p><h3>Мультиплеер</h3><ul><li>Один город и вопрос для обоих участников, ${S.config.roundSec} секунд на ответ.</li><li>Очко получает тот, чьё число ближе к значению в файле. При равной ошибке — ничья.</li><li>Если ответил только один игрок, очко получает он. Если никто не ответил — ничья.</li><li>Следующий раунд начинается после готовности обоих игроков. Матч до ${S.config.targetScore} очков; максимум ${S.config.maxRounds || 30} раундов, затем итог по счёту.</li><li>На возвращение после обрыва связи — ${S.config.reconnectSec} секунд. Кнопка выхода завершает матч сразу.</li></ul><p>В комнате по ссылке создатель выбирает категории, регионы, время 15/25/40 секунд и цель 5/10/15 очков. Обычный поиск и приглашения работают с базовыми правилами. Ссылка живёт 10 минут и принимает одного соперника.</p><h3>Аккаунт</h3><p>На сервере сохраняются логин, ник, защищённый хеш пароля, результаты, последние 50 сетевых матчей и друзья. Email не собирается, восстановления пароля письмом нет. Сохрани пароль в менеджере паролей.</p><h3>Карта, тема и звук</h3><p>Карта: © OpenStreetMap contributors; библиотека Leaflet. Оформление и звук переключаются кнопками в шапке. В настройках есть громкость и уменьшение движения. Звук начинает работать после первого нажатия на страницу, если браузер разрешает воспроизведение.</p></div>`,
   );
 }
 
@@ -967,10 +1137,11 @@ function openAccount(tab) {
   if (tab) accountTab = tab;
   if (!S.user) return auth();
   if (accountTab === "friends") return friends();
+  if (accountTab === "history") return matchHistory();
   const u = S.user;
   modal(
     "Мой профиль",
-    `<div class="auth-tabs"><button class="active" data-action="profile">Профиль</button><button data-action="friends">Друзья (${u.friends.length})</button></div><form id="profileForm"><label class="field" for="profNick">Ник<input id="profNick" name="nickname" value="${esc(u.nickname)}" minlength="3" maxlength="20" required autocomplete="nickname"></label><label class="field" for="profLogin">Логин<input id="profLogin" name="login" value="${esc(u.login)}" pattern="[a-zA-Z0-9_.\\-]{3,32}" required autocomplete="username"></label><label class="field" for="currentPass">Текущий пароль<input id="currentPass" type="password" autocomplete="current-password" maxlength="256"><small>Нужен только для смены логина или пароля.</small></label><label class="field" for="newPass">Новый пароль<input id="newPass" type="password" minlength="10" maxlength="256" autocomplete="new-password"><small>Оставьте пустым, если не меняете.</small></label><div class="actions"><button class="btn" type="submit">Сохранить</button><button class="btn secondary" type="button" data-action="logout">Выйти</button></div><div class="error" id="profileError" role="alert"></div></form><div class="notice">🏆 Лучшая серия: ${u.bestDuelStreak} · Побед онлайн: ${u.onlineWins || 0}</div>`,
+    `${profileTabs("profile")}<form id="profileForm"><label class="field" for="profNick">Ник<input id="profNick" name="nickname" value="${esc(u.nickname)}" minlength="3" maxlength="20" required autocomplete="nickname"></label><label class="field" for="profLogin">Логин<input id="profLogin" name="login" value="${esc(u.login)}" pattern="[a-zA-Z0-9_.\\-]{3,32}" required autocomplete="username"></label><label class="field" for="currentPass">Текущий пароль<input id="currentPass" type="password" autocomplete="current-password" maxlength="256"><small>Нужен только для смены логина или пароля.</small></label><label class="field" for="newPass">Новый пароль<input id="newPass" type="password" minlength="10" maxlength="256" autocomplete="new-password"><small>Оставьте пустым, если не меняете.</small></label><div class="actions"><button class="btn" type="submit">Сохранить</button><button class="btn secondary" type="button" data-action="logout">Выйти</button></div><div class="error" id="profileError" role="alert"></div></form><div class="notice">🏆 Лучшая серия: ${u.bestDuelStreak} · Побед онлайн: ${u.onlineWins || 0}</div><button class="btn secondary full spaced" data-action="history">Посмотреть историю игр ${UX.icon("arrow")}</button>`,
   );
 }
 function auth() {
@@ -985,7 +1156,7 @@ function friends() {
   const u = S.user;
   modal(
     "Мои друзья",
-    `<div class="auth-tabs"><button data-action="profile">Профиль</button><button class="active" data-action="friends">Друзья (${u.friends.length})</button></div><form id="friendSearchForm"><label class="field" for="friendSearch">Найти игрока по нику<input id="friendSearch" autocomplete="off" placeholder="Начните вводить ник…" maxlength="32"></label><button class="btn secondary small" type="submit">Найти</button></form><div id="friendSearchResults" class="players spaced" aria-live="polite"></div><h3 class="spaced">Входящие заявки</h3>${u.incomingRequests.length ? u.incomingRequests.map((f) => `<div class="player-row"><b>${esc(f.nickname)}</b><div class="actions"><button class="btn small" data-action="friend-accept" data-id="${f.id}">Принять</button><button class="btn secondary small" data-action="friend-decline" data-id="${f.id}">Нет</button></div></div>`).join("") : '<div class="empty">Новых заявок нет</div>'}<h3 class="spaced">Друзья</h3><div class="players">${u.friends.length ? u.friends.map((f) => `<div>${person(f)}<button class="link-btn" data-action="friend-remove" data-id="${f.id}">Удалить из друзей</button></div>`).join("") : '<div class="empty">Добавьте первого друга — и играйте вместе.</div>'}</div>${u.outgoingRequests.length ? `<p class="small-text muted spaced">Отправлены заявки: ${u.outgoingRequests.map((f) => esc(f.nickname)).join(", ")}</p>` : ""}`,
+    `${profileTabs("friends")}<form id="friendSearchForm"><label class="field" for="friendSearch">Найти игрока по нику<input id="friendSearch" autocomplete="off" placeholder="Начните вводить ник…" maxlength="32"></label><button class="btn secondary small" type="submit">Найти</button></form><div id="friendSearchResults" class="players spaced" aria-live="polite"></div><h3 class="spaced">Входящие заявки</h3>${u.incomingRequests.length ? u.incomingRequests.map((f) => `<div class="player-row"><b>${esc(f.nickname)}</b><div class="actions"><button class="btn small" data-action="friend-accept" data-id="${f.id}">Принять</button><button class="btn secondary small" data-action="friend-decline" data-id="${f.id}">Нет</button></div></div>`).join("") : '<div class="empty">Новых заявок нет</div>'}<h3 class="spaced">Друзья</h3><div class="players">${u.friends.length ? u.friends.map((f) => `<div>${person(f)}<button class="link-btn" data-action="friend-remove" data-id="${f.id}">Удалить из друзей</button></div>`).join("") : '<div class="empty">Добавьте первого друга — и играйте вместе.</div>'}</div>${u.outgoingRequests.length ? `<p class="small-text muted spaced">Отправлены заявки: ${u.outgoingRequests.map((f) => esc(f.nickname)).join(", ")}</p>` : ""}`,
   );
 }
 async function searchFriends() {
@@ -1029,11 +1200,31 @@ async function submitForm(form) {
       S.user = r.user;
       S.solo = null;
       S.match = null;
+      S.room = null;
       S.bot = null;
       $("modal").close();
       connect();
       render();
       toast("Вы вошли как " + S.user.nickname);
+    } else if (form.id === "roomForm") {
+      const data = new FormData(form),
+        categories = data.getAll("categories"),
+        regions = data.getAll("regions");
+      if (!categories.length || !regions.length)
+        throw new Error("Выберите хотя бы одну категорию и один регион.");
+      await send("room_create", {
+        settings: {
+          categories,
+          regions,
+          roundSec: Number(data.get("roundSec")),
+          targetScore: Number(data.get("targetScore")),
+        },
+      });
+      S.bot = null;
+      $("modal").close();
+      location.hash = "online";
+      render();
+      toast("Комната готова. Отправь ссылку другу.");
     } else if (form.id === "profileForm") {
       S.user = (
         await api("/api/profile", "PATCH", {
@@ -1141,6 +1332,70 @@ async function action(name, el) {
     el.textContent = p.type === "password" ? "Показать" : "Скрыть";
     return;
   }
+  if (name === "history") {
+    await matchHistory();
+    return;
+  }
+  if (name === "room-setup") {
+    roomSetup();
+    return;
+  }
+  if (name === "room-select-all" || name === "room-select-none") {
+    for (const input of $("roomForm").elements)
+      if (input.name === el.dataset.field && input.type === "checkbox")
+        input.checked = name === "room-select-all";
+    return;
+  }
+  if (name === "room-refresh") {
+    await loadRoomPreview(true);
+    return;
+  }
+  if (name === "room-back") {
+    S.previewCode = "";
+    S.preview = null;
+    location.hash = "online";
+    render();
+    return;
+  }
+  if (name === "room-cancel") {
+    const requested = roomCode(),
+      ownedCode = S.room.code;
+    await send("room_cancel", { code: ownedCode });
+    S.previewCode = "";
+    S.preview = null;
+    location.hash =
+      requested && requested !== ownedCode
+        ? "online?" + new URLSearchParams({ room: requested })
+        : "online";
+    render();
+    return;
+  }
+  if (name === "room-copy") {
+    const input = $("roomLink");
+    try {
+      await navigator.clipboard.writeText(input.value);
+      toast("Ссылка на матч скопирована.");
+    } catch {
+      input.focus();
+      input.select();
+      toast("Выделена ссылка — скопируй её.");
+    }
+    return;
+  }
+  if (name === "room-join") {
+    S.bot = null;
+    try {
+      await send("room_join", { code: el.dataset.code });
+      history.replaceState(null, "", location.pathname + "#online");
+      S.previewCode = "";
+      S.preview = null;
+      render();
+    } catch (e) {
+      await loadRoomPreview(true);
+      throw e;
+    }
+    return;
+  }
   if (name === "profile") {
     openAccount("profile");
     return;
@@ -1162,6 +1417,7 @@ async function action(name, el) {
     disconnect();
     S.user = null;
     S.match = null;
+    S.room = null;
     S.queued = false;
     S.incoming = [];
     S.outgoing = [];
@@ -1305,6 +1561,9 @@ document.addEventListener("click", async (e) => {
   if (!el || el.disabled) return;
   const name = el.dataset.action;
   const disable = [
+    "room-join",
+    "room-cancel",
+    "room-refresh",
     "queue-join",
     "queue-cancel",
     "invite",
@@ -1333,7 +1592,7 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("submit", (e) => {
   if (
     e.target.matches(
-      "#authForm,#profileForm,#compareForm,#answerForm,#friendSearchForm",
+      "#roomForm,#authForm,#profileForm,#compareForm,#answerForm,#friendSearchForm",
     )
   ) {
     e.preventDefault();
@@ -1387,6 +1646,8 @@ document.addEventListener("input", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.closest("#roomForm") && $("roomError"))
+    $("roomError").textContent = "";
   if (e.target.id === "region") {
     S.region = e.target.value;
     render();

@@ -10,6 +10,7 @@ const argon2 = require("argon2");
 const { WebSocketServer, WebSocket } = require("ws");
 const { openStore } = require("./lib/store");
 const G = require("./lib/game");
+const Rooms = require("./lib/rooms");
 const own = (map, key) =>
   typeof key === "string" && Object.hasOwn(map, key) ? map[key] : null;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
@@ -26,6 +27,7 @@ async function createApplication(options = {}) {
     resultIdleMs: 120000,
     queueMs: 60000,
     inviteMs: 60000,
+    roomMs: 10 * 60000,
     ...options.game,
   };
   const store = await openStore({
@@ -44,6 +46,9 @@ async function createApplication(options = {}) {
     throw new Error(
       "Unsupported database version. Restore a compatible backup.",
     );
+  state.rooms ??= {};
+  for (const m of Object.values(state.matches))
+    m.settings ??= G.settingsFor(m, config);
   const queue = new Map(),
     invites = new Map(),
     sockets = new Set();
@@ -77,6 +82,7 @@ async function createApplication(options = {}) {
           nickname: u.nickname,
           bestDuelStreak: u.bestDuelStreak,
           onlineWins: u.onlineWins || 0,
+          duelStreak: state.solo[u.id]?.streak || 0,
         }
       : null;
   const leaderboard = () =>
@@ -98,7 +104,13 @@ async function createApplication(options = {}) {
     if (!u) return null;
     const mini = (id) =>
       state.users[id]
-        ? { id, nickname: state.users[id].nickname, online: online(id) }
+        ? {
+            id,
+            nickname: state.users[id].nickname,
+            online: online(id),
+            busy: !!active(id) || !!ownerRoom(id),
+            inRoom: !!ownerRoom(id),
+          }
         : null;
     return {
       ...userPublic(u),
@@ -113,6 +125,28 @@ async function createApplication(options = {}) {
       s.send(JSON.stringify({ ...msg, serverNow: now() }));
     }
   }
+  function roomView(room) {
+    return {
+      code: room.code,
+      host: {
+        nickname: state.users[room.ownerId]?.nickname || "Игрок",
+        online: online(room.ownerId),
+      },
+      settings: room.settings,
+      expires: room.expires,
+    };
+  }
+  function ownerRoom(uid) {
+    return (
+      Object.values(state.rooms).find(
+        (r) => r.ownerId === uid && r.expires > now(),
+      ) || null
+    );
+  }
+  function closeRooms(uid) {
+    for (const [code, r] of Object.entries(state.rooms))
+      if (r.ownerId === uid) delete state.rooms[code];
+  }
   function snapshot(uid) {
     const m = current(uid);
     return {
@@ -120,8 +154,14 @@ async function createApplication(options = {}) {
       user: profile(uid),
       onlineUsers: Object.values(state.users)
         .filter((u) => online(u.id))
-        .map((u) => ({ id: u.id, nickname: u.nickname, busy: !!active(u.id) })),
+        .map((u) => ({
+          id: u.id,
+          nickname: u.nickname,
+          busy: !!active(u.id) || !!ownerRoom(u.id),
+          inRoom: !!ownerRoom(u.id),
+        })),
       leaderboard: leaderboard(),
+      room: ownerRoom(uid) ? roomView(ownerRoom(uid)) : null,
       queued: queue.has(uid),
       queueUntil: queue.get(uid) || null,
       incomingInvites: [...invites.values()].filter((i) => i.to === uid),
@@ -133,13 +173,16 @@ async function createApplication(options = {}) {
     for (const s of sockets) if (state.users[s.uid]) send(s, snapshot(s.uid));
   }
   function award() {
-    for (const m of Object.values(state.matches))
-      if (m.phase === "finished" && !m.awarded) {
+    for (const m of Object.values(state.matches)) {
+      if (m.phase !== "finished") continue;
+      Rooms.archiveMatch(state, m);
+      if (!m.awarded) {
         m.awarded = true;
         if (m.winnerId && state.users[m.winnerId])
           state.users[m.winnerId].onlineWins =
             (state.users[m.winnerId].onlineWins || 0) + 1;
       }
+    }
   }
   function tx(fn, { publish = true } = {}) {
     const task = chain.then(async () => {
@@ -173,6 +216,7 @@ async function createApplication(options = {}) {
   for (const m of Object.values(state.matches))
     if (m.phase !== "finished")
       for (const id of m.players) m.offline[id] = now() + config.reconnectMs;
+  award();
   await store.save(state);
   function sessionFrom(req) {
     let token;
@@ -321,13 +365,13 @@ async function createApplication(options = {}) {
   app.get("/healthz", (req, res) =>
     res.status(healthy && !shuttingDown ? 200 : 503).json({
       ok: healthy && !shuttingDown,
-      version: "3.2.0",
+      version: "3.3.0",
       storage: store.kind,
     }),
   );
   app.get("/api/config", (req, res) =>
     res.json({
-      version: "3.2.0",
+      version: "3.3.0",
       roundSec: config.roundMs / 1000,
       targetScore: config.targetScore,
       maxRounds: config.maxRounds,
@@ -341,12 +385,29 @@ async function createApplication(options = {}) {
         license: G.dataset.license || null,
       },
       cityCount: G.cities.length,
+      roomOptions: {
+        regions: Rooms.regions,
+        ...Rooms.choices,
+        expirySec: config.roomMs / 1000,
+        historyLimit: 50,
+      },
     }),
   );
   app.get("/api/me", (req, res) =>
     res.json({ user: req.auth ? profile(req.auth.uid) : null }),
   );
   app.get("/api/leaderboard", (req, res) => res.json({ rows: leaderboard() }));
+  app.get("/api/rooms/:code", (req, res) => {
+    const room = own(state.rooms, req.params.code);
+    if (!room || room.expires <= now())
+      G.fail("Комната закрыта, уже занята или срок ссылки истёк.", 404);
+    res.json({ room: roomView(room) });
+  });
+  app.get("/api/history", requireUser, async (req, res) => {
+    await chain;
+    const rows = state.users[req.auth.uid]?.matchHistory || [];
+    res.json({ rows, limit: 50 });
+  });
   app.post("/api/auth/register", authLimit, async (req, res) => {
     const { login, password } = credentials(req.body),
       nick = nickname(req.body.nickname);
@@ -614,11 +675,13 @@ async function createApplication(options = {}) {
     for (const [id, i] of invites)
       if (i.from === uid || i.to === uid) invites.delete(id);
   }
-  function matchPlayers(a, b) {
+  function matchPlayers(a, b, options = {}) {
     if (a === b || active(a) || active(b) || !online(a) || !online(b))
       G.fail("Игрок недоступен или уже в матче.", 409);
     queue.delete(a);
     queue.delete(b);
+    closeRooms(a);
+    closeRooms(b);
     removeInvites(a);
     removeInvites(b);
     for (const m of Object.values(state.matches))
@@ -626,7 +689,7 @@ async function createApplication(options = {}) {
         for (const uid of [a, b])
           if (m.players.includes(uid) && !m.dismissed.includes(uid))
             m.dismissed.push(uid);
-    const m = G.newMatch([a, b], now(), config);
+    const m = G.newMatch([a, b], now(), config, options);
     state.matches[m.id] = m;
     return m;
   }
@@ -639,9 +702,57 @@ async function createApplication(options = {}) {
   function command(uid, msg) {
     if (!msg || typeof msg !== "object" || typeof msg.type !== "string")
       G.fail("Некорректное сообщение.");
-    if (msg.type === "queue_join") {
+    if (msg.type === "room_create") {
+      if (active(uid)) G.fail("Сначала завершите текущий матч.", 409);
+      if (ownerRoom(uid))
+        G.fail(
+          "У вас уже есть комната. Закройте её перед созданием новой.",
+          409,
+        );
+      if (Object.keys(state.rooms).length >= 1000)
+        G.fail("Сейчас слишком много комнат. Повторите позже.", 429);
+      const settings = Rooms.validateSettings(msg.settings);
+      const code = randomBytes(12).toString("base64url");
+      queue.delete(uid);
+      removeInvites(uid);
+      closeRooms(uid);
+      for (const m of Object.values(state.matches))
+        if (
+          m.phase === "finished" &&
+          m.players.includes(uid) &&
+          !m.dismissed.includes(uid)
+        )
+          m.dismissed.push(uid);
+      state.rooms[code] = {
+        code,
+        ownerId: uid,
+        settings,
+        createdAt: now(),
+        expires: now() + config.roomMs,
+      };
+      return { ok: true, roomCode: code };
+    } else if (msg.type === "room_cancel") {
+      const r = own(state.rooms, msg.code);
+      if (!r || r.ownerId !== uid) G.fail("Вы не владелец этой комнаты.", 403);
+      delete state.rooms[r.code];
+    } else if (msg.type === "room_join") {
+      const r = own(state.rooms, msg.code);
+      if (!r || r.expires <= now())
+        G.fail("Комната закрыта, уже занята или срок ссылки истёк.", 404);
+      if (r.ownerId === uid)
+        G.fail("Это ваша комната. Отправьте ссылку другу.", 409);
+      if (active(uid)) G.fail("Вы уже участвуете в матче.", 409);
+      if (!online(r.ownerId))
+        G.fail("Создатель комнаты не в сети. Дождитесь его возвращения.", 409);
+      const m = matchPlayers(r.ownerId, uid, {
+        settings: r.settings,
+        source: "room",
+      });
+      return { ok: true, matchId: m.id };
+    } else if (msg.type === "queue_join") {
       if (active(uid)) G.fail("Вы уже в матче.", 409);
       removeInvites(uid);
+      closeRooms(uid);
       queue.set(uid, now() + config.queueMs);
       const opponent = [...queue.entries()].find(
         ([id, until]) =>
@@ -654,13 +765,14 @@ async function createApplication(options = {}) {
       const to = msg.targetId;
       if (to === uid || !own(state.users, to))
         G.fail("Выберите другого игрока.");
-      if (!online(to) || active(to) || active(uid))
+      if (!online(to) || active(to) || ownerRoom(to) || active(uid))
         G.fail("Игрок не в сети или уже занят.", 409);
       if ([...invites.values()].some((i) => i.from === uid && i.to === to))
         G.fail("Приглашение уже отправлено.", 409);
       if ([...invites.values()].filter((i) => i.from === uid).length >= 3)
         G.fail("Дождитесь ответа на предыдущие приглашения.", 429);
       queue.delete(uid);
+      closeRooms(uid);
       const id = randomUUID();
       invites.set(id, {
         id,
@@ -789,7 +901,9 @@ async function createApplication(options = {}) {
   });
   async function tick() {
     const t = now();
-    let needed = t - lastGC > 3600000;
+    let needed =
+      t - lastGC > 3600000 ||
+      Object.values(state.rooms).some((r) => r.expires <= t);
     if (
       [...queue.values()].some((x) => x <= t) ||
       [...invites.values()].some((i) => i.expires <= t)
@@ -807,6 +921,8 @@ async function createApplication(options = {}) {
       needed = true;
     if (!needed) return;
     await tx(() => {
+      for (const [code, r] of Object.entries(state.rooms))
+        if (r.expires <= t) delete state.rooms[code];
       for (const [id, until] of queue) if (until <= t) queue.delete(id);
       for (const [id, i] of invites) if (i.expires <= t) invites.delete(id);
       for (const m of Object.values(state.matches)) {
@@ -893,7 +1009,7 @@ if (require.main === module) {
     .then(async (service) => {
       const addr = await service.listen();
       console.log(
-        `Сравни города v3.2: port ${addr.port}, storage ${service.storage}`,
+        `Сравни города v3.3: port ${addr.port}, storage ${service.storage}`,
       );
       let closing = false;
       for (const sig of ["SIGINT", "SIGTERM"])

@@ -108,3 +108,23 @@ The dataset has `status: imported`, with owner-reported manual OpenStreetMap pro
 ## UI release 3.2
 
 The hero globe is now self-contained inline SVG returned by generated `homeAtlas()` in `public/app.js`. It does not request `/atlas.svg`; that asset is retained only for compatibility. Natural Earth 110m land, graticule, a great-circle route and the two WGS84 city coordinates share one orthographic projection centered on 90E/25N. Generated inputs and a build-only d3-geo script live in `scripts/atlas-source/` and `scripts/generate-atlas.mjs`. No runtime dependency was added. Explicit SVG aspect ratio and width containment prevent resource-loading layout shifts and horizontal overflow. Logo rendering is larger; the PNG and game/persistence code are unchanged. Preferences remain under `sg.preferences.v3.1`.
+
+## Release 3.3: link rooms, pinned rules and bounded personal history
+
+`lib/rooms.js` validates room settings against fixed server choices, known category keys and region names. Empty, duplicate or unknown selections and client-supplied fields outside the schema are rejected. Room state lives in the existing version-2 atomic payload, under `rooms`. Each owner has at most one room. It expires after ten minutes, can be cancelled only by its owner, and is consumed atomically by a successful two-account join. Both accounts must be online and not in an active match. Queue/search and regular invitations retain their standard rules. A pending room owner is marked busy in presence, without publishing the invitation link in the global list.
+
+WebSocket commands:
+
+- `room_create {settings:{categories:string[],regions:string[],roundSec:15|25|40,targetScore:5|10|15}}`: returns an acknowledged `roomCode`; it does not start a match.
+- `room_join {code}`: the recipient explicitly joins after seeing the rules; returns `matchId`. Joining one's own room, joining after expiry/cancellation, or reusing a consumed link fails.
+- `room_cancel {code}`: owner-only cancellation.
+
+`GET /api/rooms/:code` permits an unauthenticated preview of the host nickname, online state, settings and expiry, not login, password, sessions or a list of rooms. Links are intended for direct sharing; possession of an unexpired link is sufficient to take its free seat after account login. No intended-recipient allowlist is claimed.
+
+Every new match captures its effective settings. `G.matchConfig` applies that snapshot for timer/target/round limit, and `G.question(settings)` filters category and city pools. Server view exposes `roundSec`, `maxRounds`, `settings` and `source`, never the active canonical answer. Settings persist across restart. The UI uses the match's duration, not a global constant, for custom rounds. The existing ordinary rematch remains ordinary and is labelled accordingly after a custom game.
+
+`Rooms.archiveMatch` records both perspectives exactly once at completion, in `user.matchHistory`, capped at fifty and sorted newest first. Each entry snapshots opponent nickname, relative scores, outcome, finish reason, round count, timestamps, source and settings. The user-facing win/loss/draw summary describes those retained rows, not lifetime statistics. The authenticated `GET /api/history` returns only the session user's rows and does not accept a target user ID. History is not embedded in public presence or other users' profiles. Bot training never enters server matches or history.
+
+Startup backfills still-present completed matches before the daily detailed-match GC. Already-deleted historical games cannot be reconstructed; lifetime online win counters are not re-awarded. Version-2 data loads additively without clearing accounts. Roll back code only with a deliberate backup/restore plan; old versions do not implement new room/history semantics.
+
+`profile.duelStreak` exposes the user's existing server solo streak. The prominent solo scoreboard shows current streak and best before and after questions. Guest best uses localStorage `sg.duel.best.v1` with a memory fallback; a guest value is never uploaded as an account record. Existing preferences remain under `sg.preferences.v3.1`.

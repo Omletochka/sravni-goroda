@@ -1,0 +1,16 @@
+{
+  "result": "PASS",
+  "total_assertions": 10,
+  "assertions": [
+    "dark: room settings fit 320px",
+    "dark: room settings fit 390px",
+    "dark: room settings fit 768px",
+    "light: room settings fit 320px",
+    "light: room settings fit 390px",
+    "light: room settings fit 768px",
+    "Waiting room and link fit 320px",
+    "Waiting room and link fit 390px",
+    "Waiting room and link fit 768px",
+    "Owner cancellation returns to lobby through ordinary UI"
+  ]
+}

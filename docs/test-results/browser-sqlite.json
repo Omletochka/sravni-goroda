@@ -1,5 +1,5 @@
 {
-  "base": "http://localhost:3030",
+  "base": "http://localhost:3040",
   "browser": "Chromium",
   "users_created_via": "Normal registration forms",
   "assertions": [
