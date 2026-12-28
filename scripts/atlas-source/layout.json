@@ -1,0 +1,36 @@
+{
+  "projection": "orthographic",
+  "center": [
+    90,
+    25
+  ],
+  "translate": [
+    320,
+    300
+  ],
+  "scale": 188,
+  "cities": {
+    "moscow": {
+      "name": "Москва",
+      "coordinates": [
+        37.6173,
+        55.7558
+      ],
+      "svg": [
+        236.2,
+        186.44
+      ]
+    },
+    "tokyo": {
+      "name": "Токио",
+      "coordinates": [
+        139.6917,
+        35.6895
+      ],
+      "svg": [
+        436.44,
+        242.34
+      ]
+    }
+  }
+}

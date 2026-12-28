@@ -3579,3 +3579,88 @@ dialog::backdrop {
     color: var(--muted);
   }
 }
+/* 3.2: one self-contained, geographically projected globe; no image loading race. */
+.atlas-globe {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 640/600;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.atlas-label rect {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.atlas-label text {
+  fill: var(--ink);
+  font-family: inherit;
+}
+.atlas-city-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+.atlas-label .atlas-coordinate {
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--muted);
+}
+.atlas-letter {
+  font-weight: 800;
+}
+.atlas-title {
+  font-family: inherit;
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 2.7px;
+  fill: var(--muted);
+}
+.logo-wrap {
+  width: 76px;
+  height: 76px;
+}
+.brand img {
+  width: 72px;
+  height: 72px;
+  max-width: none;
+}
+.footer-brand img {
+  width: 38px;
+  height: 38px;
+}
+@media (max-width: 580px) {
+  .atlas-globe {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 640/600;
+  }
+  .brand .logo-wrap {
+    width: 54px;
+    height: 54px;
+  }
+  .brand img {
+    width: 50px;
+    height: 50px;
+  }
+  .footer-brand img {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 360px) {
+  .header-inner {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .brand .logo-wrap {
+    width: 44px;
+    height: 46px;
+  }
+  .brand img {
+    width: 42px;
+    height: 42px;
+  }
+}

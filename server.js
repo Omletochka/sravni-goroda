@@ -321,13 +321,13 @@ async function createApplication(options = {}) {
   app.get("/healthz", (req, res) =>
     res.status(healthy && !shuttingDown ? 200 : 503).json({
       ok: healthy && !shuttingDown,
-      version: "3.1.0",
+      version: "3.2.0",
       storage: store.kind,
     }),
   );
   app.get("/api/config", (req, res) =>
     res.json({
-      version: "3.1.0",
+      version: "3.2.0",
       roundSec: config.roundMs / 1000,
       targetScore: config.targetScore,
       maxRounds: config.maxRounds,
@@ -893,7 +893,7 @@ if (require.main === module) {
     .then(async (service) => {
       const addr = await service.listen();
       console.log(
-        `Сравни города v3.1: port ${addr.port}, storage ${service.storage}`,
+        `Сравни города v3.2: port ${addr.port}, storage ${service.storage}`,
       );
       let closing = false;
       for (const sig of ["SIGINT", "SIGTERM"])
