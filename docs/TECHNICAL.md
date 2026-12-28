@@ -1,0 +1,89 @@
+# Technical overview
+
+## Runtime and deployment model
+
+Node.js 24 LTS, Express 5, ws 8, Argon2id via the maintained `argon2` package, SQLite via `better-sqlite3`, optional PostgreSQL via `pg`. Exact dependency versions are in `package-lock.json`. Leaflet 1.9.4 is vendored with its license; no font/script CDNs are required. Map tiles still require network access.
+
+This is a **single-writer, single-server** application designed for a small deployment. It is not a horizontally distributed game platform. SQLite uses a filesystem ownership lock and full-synchronous WAL. PostgreSQL uses a session advisory lock: use a direct connection, not a transaction pooler. Attempting to launch a second owner fails rather than silently creating independent rooms. Use stop-before-start deployment when retaining the same database. The supplied VPS Compose recipe does this explicitly.
+
+The initial version uses one atomic state document in a SQL table. This makes accepted answers, scores and account mutations atomic and straightforward to back up. It also means write cost grows with the state size; use profiling/load tests and normalized tables before scaling substantially. No numerical concurrent-player SLA is claimed.
+
+## Trust boundaries
+
+- Express static middleware serves **only `public/`**. Databases, server files, node_modules, environment variables and backups are outside this root.
+- Authentication is HTTP-only session cookies, SameSite=Strict; production deployment sets Secure. Tokens are random, only token digests are stored, sessions expire after 30 days. User IDs are public identifiers, never credentials.
+- Register/login wait for server success; no passwords or fake user database in localStorage. Logout revokes the server session and closes its WebSockets. Password changes require the current password and revoke other sessions.
+- Origin is checked on mutations and WebSocket upgrades. Canonical origin is `PUBLIC_URL`, then Render's service URL, then the same-origin request host for development. Trust proxy is opt-in and assumes one controlled proxy.
+- Rate limits apply to API requests, authentication and each WebSocket. Payload sizes are bounded; ws handles framing, ping/pong and fragmentation. Slow consumers are disconnected. A heartbeat detects dead clients.
+- Server computes the canonical answer, winner and scores from its dataset. No `realVal`, client streak or client winner update is accepted.
+- Every game mutation checks account membership, current phase and round. Numeric answers must be finite, within range and match the permitted precision; the first accepted answer is final. Late and stale answers are rejected.
+- Online presence groups all sockets of a user. Multiple tabs cannot match that account against itself. The last disconnected socket starts a 45-second grace period. Explicit leave is different from disconnection.
+- Public comparison data is intentionally readable in the browser. This is not cheat-resistant competition against players who inspect that data. No cryptographic or anti-automation security claim is made.
+
+## State machine
+
+```text
+queue OR invitation
+      ↓
+round (startAt → deadline; answers accepted once per participant)
+      ↓ both answers OR deadline
+result (canonical answers, winner, cumulative scores)
+      ↓ both ready                       ↓ target score reached
+next round                              finished
+
+explicit leave → finished immediately
+last socket gone → reconnect grace → restore OR finished
+result idle timeout → finished
+```
+
+A round lasts 25 seconds following a short shared countdown. A single received answer wins over a missing answer, equal distances draw, two missing answers draw. Match target: 10 points. A hard cap of 30 rounds prevents endless repeated ties: the score leader wins at the cap, or the match is drawn if scores are equal. Both participants must be ready for the next round. After 2 minutes on the result screen the match ends; if exactly one participant is ready and online, that participant wins the match, otherwise no winner is assigned.
+
+Matches, accepted answers, sessions, scores and user data are persisted. Queue, invitations and online presence are transient: they are safely cleared on restart, rather than resurrecting stale online users. Absolute round deadlines remain authoritative across process restarts. Existing unfinished matches get a fresh reconnect grace period on startup. Long outages can therefore end an overdue round or match; service uptime is not fabricated by the client.
+
+All mutations are serialized. State and transient maps are rolled back on validation/persistence failure; network snapshots are broadcast only after a successful write. Graceful shutdown stops accepting connections, waits for writes and closes storage. PostgreSQL connection failure causes the process to terminate so its supervisor can restart it and reload canonical state instead of continuing from a disconnected, unfenced in-memory copy. Deploy with automatic restart, as in Compose or a Web Service.
+
+## HTTP API
+
+- GET `/healthz`, `/api/config`, `/api/me`, `/api/leaderboard`
+- POST `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`
+- PATCH `/api/profile`
+- GET `/api/users?q=...`
+- POST `/api/friends/request`, `/api/friends/respond`
+- DELETE `/api/friends/:id`
+- POST `/api/solo/new`, `/api/solo/answer`
+
+Authenticated endpoints derive identity from the cookie; a posted user ID does not choose the acting account. API errors are JSON, private responses are not cached, server-side failures are logged without returning stack traces. There is no permissive cross-origin API configuration: frontend and backend use the same origin.
+
+## WebSocket protocol
+
+Authenticated same-origin connection to `/ws`. All outgoing commands include a client `requestId`. The server sends an `ack` with the same ID and either `{ok:true}` or `{ok:false,error}`. Commands:
+
+- `sync`
+- `queue_join`, `queue_cancel`
+- `invite_send {targetId}`
+- `invite_cancel {inviteId}`
+- `invite_respond {inviteId,accept}`
+- `answer {matchId,round,value}`
+- `ready {matchId,round}`
+- `leave {matchId}`
+- `dismiss {matchId}`
+
+`state` snapshots contain the caller's own hydrated profile/friends, online users and busy flags, leaderboard, queue state, incoming/outgoing invites and the caller's current match. Other users' sessions, passwords and private profile fields are never included. During a round, only the caller's accepted answer and an opponent-submitted boolean are exposed; the result contains both answers and the canonical value. Every message contains `serverNow`; the browser uses it to estimate clock offset and display the server's absolute deadline, not to decide when a late answer should count.
+
+The browser reconnects with jitter/backoff and requests a fresh snapshot. It does not pretend an unacknowledged answer was accepted. Restoring a page or connection shows the server's saved answer. The UI doesn't regenerate bot values in the PvP path. A bot is a separate local state and is explicitly labelled as training.
+
+## Browser/UI implementation
+
+Vanilla JS SPA, shared account component, semantic labels, native dialog focus containment/Escape, visible focus indicators, reduced-motion CSS, keyboard switching of comparison tabs, status/error live regions. Core CSS/JS/fonts do not depend on external CDNs. The map degrades to an explanatory message/coordinates if tiles fail. Old paths redirect to the matching route.
+
+Server state updates do not redraw comparison inputs. In the game, draft values are retained and identical periodic snapshots do not rebuild the form. Only canonical state changes determine accepted answers, round results and final scores. A reminder is shown when leaving the game route without leaving an active match.
+
+## Testing
+
+`node --test`: game rules, dataset, state/ownership, backups, auth/session lifecycle, profile uniqueness, friends, queue/cancel/expiry, invitations/refusal/cancel/expiry, participant/phase/round enforcement, score consistency, timeouts, readiness, explicit leave, multiple tabs, reconnect, SQLite restart and optional real PostgreSQL restart.
+
+`test/browser.py`: end-to-end with separate Chromium contexts, ordinary visible account forms, 10-round match at the default 10-point target, forced network interruption/reload, matching results, real WebSocket answers, social flows and clean-browser login. Uses a staging server and disposable accounts.
+
+`test/accessibility.py`: automated axe WCAG-tagged scanning; does not replace manual assistive-technology testing. The scan context bypasses CSP only to inject the test tool. The end-to-end test runs with the real CSP enabled.
+
+A successful local test is evidence for the tested scenarios, not a guarantee of every network, browser, payment provider or future deployment. Docker/Caddy files are supplied and syntax-checked; external production hosting/DNS/TLS issuance must still be verified after deployment by the owner.

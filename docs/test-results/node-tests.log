@@ -1,0 +1,48 @@
+
+> sravni-goroda@2.0.0 test
+> node --test --test-concurrency=1 test/*.test.js
+
+✔ dataset: unique IDs, 16 categories, explicit missing values, valid coordinates (8.343102ms)
+✔ same user cannot be matched with themselves (0.358954ms)
+✔ question schema uses city.city and city.stats; active answers are private (1.012388ms)
+✔ server decides round winner from canonical dataset (0.412755ms)
+✔ equal errors are a draw (0.488465ms)
+✔ only accepted answer wins on timeout, including zero (0.253327ms)
+✔ no answers => no winner (0.221795ms)
+✔ participant, round, deadline and first-answer-only rules (0.323109ms)
+✔ nonfinite, strings, negative and out-of-scale answers are rejected (0.877333ms)
+✔ precision is checked; fractional categories allow tenths (0.472587ms)
+✔ score is final at ten, finish cannot award a second time (0.651811ms)
+✔ new round resets answers, readiness and result (1.308225ms)
+✔ missing values are not zero (0.138768ms)
+✔ repeated ties cannot keep a match alive past thirty rounds (1.827877ms)
+✔ round limit selects score leader, score target has precedence (0.203926ms)
+✔ PostgreSQL: real storage, singleton protection, restart, persisted sessions and match (447.520517ms)
+✔ HTTP: auth uses secure server sessions; public files never contain database or server (304.150815ms)
+✔ HTTP: cross-origin writes and unauthenticated social requests fail (40.39686ms)
+✔ profile: unique login, current-password verification, password change and session revocation (218.4802ms)
+✔ friends: search, request, respond only to actual request, remove (101.181191ms)
+✔ matchmaking: both clients share question, no client-provided metadata, one account cannot play itself (147.135836ms)
+✔ match: real answers, authoritative scores, duplicate/foreign/stale answers rejected, two-player readiness (208.786802ms)
+✔ timeout: only answered participant wins; no implicit answer is invented (539.113213ms)
+✔ timeout: two unanswered clients draw (286.760414ms)
+✔ invitations: only intended recipient may accept; cancellation and busy status (193.810062ms)
+✔ reconnect restores accepted answer and round without awarding defeat (132.406662ms)
+✔ disconnect grace ends match and notifies opponent; explicit leave is immediate (300.17539ms)
+✔ explicit leave sends final state to opponent and dismisses leaver (116.79379ms)
+✔ multiple tabs: closing one does not disconnect the account (365.087977ms)
+✔ ranked solo results checked on server; client streak command is rejected (74.773902ms)
+✔ SQLite restart preserves accounts, sessions, match, accepted answers and scores (151.579525ms)
+✔ logout revokes server cookie and WebSocket authorization (112.729388ms)
+✔ queue: cancel removes player; search expires rather than silently starting a bot (293.191472ms)
+✔ invitations: refusal and expiry remove pending invitations on both sides (494.840785ms)
+✔ idle between rounds terminates match with a ready participant as winner (535.92178ms)
+✔ SQLite: one owner, consistent online backup, recoverable persisted data (78.895706ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6297.82507
