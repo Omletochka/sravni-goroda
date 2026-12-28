@@ -1,23 +1,115 @@
 <!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#6650df">
-<meta name="description" content="Сравнивайте 255 городов, угадывайте показатели и играйте с друзьями в онлайн-матчи 1×1.">
-<title>Сравни города — открывай мир играючи</title>
-<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
-<script src="/vendor/leaflet/leaflet.js" defer></script><script src="/app.js" defer></script>
-</head>
-<body>
-<a class="skip" href="#main">К содержимому</a>
-<header class="header"><div class="header-inner">
-<a class="brand" href="#home" aria-label="Сравни города — главная"><img src="/logo.png" alt="" width="52" height="52"><span>сравни <b>города</b><small>Мир интереснее, чем кажется</small></span></a>
-<nav aria-label="Режимы"><a href="#compare" data-nav="compare">Сравнить</a><a href="#solo" data-nav="solo">Где больше?</a><a href="#online" data-nav="online">Онлайн 1×1</a></nav>
-<div class="header-right"><span id="connection" class="connection" role="status">Подключение…</span><button class="account-btn" id="accountBtn" type="button">Войти <span>↗</span></button></div>
-</div></header>
-<div id="globalInvite" class="global-invite" aria-live="polite"></div>
-<main id="main" tabindex="-1"><div class="loading"><span class="spinner"></span> Открываем города…</div></main>
-<footer><div class="footer-inner"><span class="footer-brand">сравни города <b>2.0</b></span><span>Игра о городах · Не рейтинг качества жизни</span><button class="link-btn" id="aboutBtn" type="button">О данных и правилах ↗</button></div></footer>
-<dialog id="modal" aria-labelledby="modalTitle"><div class="modal-top"><h2 id="modalTitle">Аккаунт</h2><button class="icon-btn" id="modalClose" aria-label="Закрыть окно" type="button">✕</button></div><div id="modalBody"></div></dialog>
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
-<noscript><p>Для игры нужен JavaScript. Включите его в настройках браузера.</p></noscript>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f6fa" />
+    <meta
+      name="description"
+      content="255 городов. Тысячи открытий. Сравнивайте города, проверяйте интуицию и играйте с друзьями в настоящие онлайн-матчи."
+    />
+    <title>Сравни города — мир ближе, чем кажется</title>
+    <script src="/theme-init.js"></script>
+    <link rel="icon" href="/logo.png" />
+    <link
+      rel="preload"
+      href="/fonts/manrope-variable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <script src="/vendor/leaflet/leaflet.js" defer></script>
+    <script src="/ux.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">К содержимому</a>
+    <header class="header">
+      <div class="header-inner">
+        <a class="brand" href="#home" aria-label="Сравни города — главная"
+          ><span class="logo-wrap"
+            ><img src="/logo.png" alt="" width="48" height="48" /></span
+          ><span
+            >сравни города<small>Твой следующий взгляд на мир</small></span
+          ></a
+        >
+        <nav aria-label="Режимы">
+          <a href="#compare" data-nav="compare">Сравнить</a
+          ><a href="#solo" data-nav="solo">Где больше?</a
+          ><a href="#online" data-nav="online"
+            >Играть 1×1 <span class="nav-dot" aria-hidden="true"></span
+          ></a>
+        </nav>
+        <div class="header-right">
+          <span id="connection" class="connection" role="status"
+            >Подключение…</span
+          >
+          <div class="utility-controls">
+            <button
+              class="icon-btn"
+              id="themeBtn"
+              type="button"
+              aria-label="Включить тёмную тему"
+              aria-pressed="false"
+            ></button
+            ><button
+              class="icon-btn"
+              id="soundBtn"
+              type="button"
+              aria-label="Включить звук"
+              aria-pressed="false"
+            ></button
+            ><button
+              class="icon-btn"
+              id="preferencesBtn"
+              type="button"
+              aria-label="Настройки оформления и звука"
+              title="Настройки"
+            ></button>
+          </div>
+          <button class="account-btn" id="accountBtn" type="button">
+            Войти ↗
+          </button>
+        </div>
+      </div>
+    </header>
+    <div id="globalInvite" class="global-invite" aria-live="polite"></div>
+    <main id="main" tabindex="-1">
+      <div class="loading"><span class="spinner"></span> Открываем города…</div>
+    </main>
+    <footer>
+      <div class="footer-inner">
+        <a href="#home" class="footer-brand"
+          ><img src="/logo.png" width="28" height="28" alt="" />сравни города
+          <span class="tag">3.0</span></a
+        ><span>Открывай мир. Не выбирай «лучший».</span
+        ><button class="link-btn" id="aboutBtn" type="button">
+          О данных и правилах ↗
+        </button>
+      </div>
+    </footer>
+    <dialog id="modal" aria-labelledby="modalTitle">
+      <div class="modal-top">
+        <h2 id="modalTitle">Аккаунт</h2>
+        <button
+          class="icon-btn"
+          id="modalClose"
+          aria-label="Закрыть окно"
+          type="button"
+        >
+          ✕
+        </button>
+      </div>
+      <div id="modalBody"></div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <noscript
+      ><p>
+        Для игры нужен JavaScript. Включите его в настройках браузера.
+      </p></noscript
+    >
+  </body>
+</html>

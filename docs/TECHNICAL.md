@@ -87,3 +87,12 @@ Server state updates do not redraw comparison inputs. In the game, draft values 
 `test/accessibility.py`: automated axe WCAG-tagged scanning; does not replace manual assistive-technology testing. The scan context bypasses CSP only to inject the test tool. The end-to-end test runs with the real CSP enabled.
 
 A successful local test is evidence for the tested scenarios, not a guarantee of every network, browser, payment provider or future deployment. Docker/Caddy files are supplied and syntax-checked; external production hosting/DNS/TLS issuance must still be verified after deployment by the owner.
+
+
+## UI release 3.0
+
+`public/theme-init.js` applies saved appearance before styles. `public/ux.js` owns local preferences, Web Audio oscillators, multi-tab audio ownership, one-shot state-transition feedback and reduced-motion handling. `public/app.js` remains the view/controller for authoritative server snapshots. Initial/reconnected snapshots prime feedback silently; audio and animation never advance a round or decide a score. No additional runtime dependency is required.
+
+The OSM layer checks fetch response status before decoding images (CORS supported by the selected standard provider), honours default browser caching, passes a genuine origin Referer and uses temporary blob URLs that are released after load/error/unload. Aborted tiles are cancelled on map teardown. CSP permits this exact tile host for connect and images, plus blob images, but no remote script CDN. Do not introduce anonymous proxying, cache bypass or bulk prefetch.
+
+Both themes use CSS tokens rather than bitmap inversion. Manrope is served locally, OFL text in `public/fonts/OFL.txt`. SVG icons and `atlas.svg` are local. No user accounts or secrets are stored in preferences. `test/design.py` verifies appearance, audio, map failure handling, CSP, responsive layouts and accessibility; its map requests are mocked to avoid automated tile traffic.

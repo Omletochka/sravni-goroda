@@ -1,238 +1,919 @@
-'use strict';
-const http = require('node:http');
-const path = require('node:path');
-const { randomUUID, randomBytes, createHash } = require('node:crypto');
-const express = require('express');
-const helmet = require('helmet');
-const { rateLimit } = require('express-rate-limit');
-const cookie = require('cookie');
-const argon2 = require('argon2');
-const { WebSocketServer, WebSocket } = require('ws');
-const { openStore } = require('./lib/store');
-const G = require('./lib/game');
-const own=(map,key)=>typeof key==='string'&&Object.hasOwn(map,key)?map[key]:null;
-const hash = s => createHash('sha256').update(s).digest('hex');
-const SESSION_MS = 30*24*3600000;
-const COOKIE='sg_session_v2';
+"use strict";
+const http = require("node:http");
+const path = require("node:path");
+const { randomUUID, randomBytes, createHash } = require("node:crypto");
+const express = require("express");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+const cookie = require("cookie");
+const argon2 = require("argon2");
+const { WebSocketServer, WebSocket } = require("ws");
+const { openStore } = require("./lib/store");
+const G = require("./lib/game");
+const own = (map, key) =>
+  typeof key === "string" && Object.hasOwn(map, key) ? map[key] : null;
+const hash = (s) => createHash("sha256").update(s).digest("hex");
+const SESSION_MS = 30 * 24 * 3600000;
+const COOKIE = "sg_session_v2";
 
-async function createApplication(options={}) {
-  const config={roundMs:25000,countdownMs:1200,targetScore:10,maxRounds:30,reconnectMs:45000,resultIdleMs:120000,queueMs:60000,inviteMs:60000,...options.game};
-  const store = await openStore({dataDir:options.dataDir||process.env.DATA_DIR||path.join(__dirname,'data'),databaseUrl:options.databaseUrl??process.env.DATABASE_URL});
-  let state = await store.load() || {version:2,users:{},sessions:{},matches:{},solo:{}};
-  if(state.version!==2) throw new Error('Unsupported database version. Restore a compatible backup.');
-  const queue=new Map(), invites=new Map(), sockets=new Set();
-  let chain=Promise.resolve(), shuttingDown=false,healthy=true,lastGC=0;
-  const now=()=>Date.now();
-  const online=uid=>[...sockets].some(s=>s.uid===uid&&s.readyState===WebSocket.OPEN);
-  const active=uid=>Object.values(state.matches).find(m=>m.phase!=='finished'&&m.players.includes(uid));
-  const current=uid=>active(uid)||Object.values(state.matches).filter(m=>m.phase==='finished'&&m.players.includes(uid)&&!m.dismissed.includes(uid)).sort((a,b)=>b.finishedAt-a.finishedAt)[0]||null;
-  const userPublic=u=>u?{id:u.id,login:u.login,nickname:u.nickname,bestDuelStreak:u.bestDuelStreak,onlineWins:u.onlineWins||0}:null;
-  const leaderboard=()=>Object.values(state.users).filter(u=>u.bestDuelStreak>0).sort((a,b)=>b.bestDuelStreak-a.bestDuelStreak||a.nickname.localeCompare(b.nickname)).slice(0,10).map(u=>({id:u.id,nickname:u.nickname,bestDuelStreak:u.bestDuelStreak}));
-  const profile=uid=>{
-    const u=state.users[uid]; if(!u)return null;
-    const mini=id=>state.users[id]?{id,nickname:state.users[id].nickname,online:online(id)}:null;
-    return {...userPublic(u),friends:u.friends.map(mini).filter(Boolean),incomingRequests:u.incomingRequests.map(mini).filter(Boolean),outgoingRequests:u.outgoingRequests.map(mini).filter(Boolean)};
+async function createApplication(options = {}) {
+  const config = {
+    roundMs: 25000,
+    countdownMs: 1200,
+    targetScore: 10,
+    maxRounds: 30,
+    reconnectMs: 45000,
+    resultIdleMs: 120000,
+    queueMs: 60000,
+    inviteMs: 60000,
+    ...options.game,
   };
-  function send(s,msg){if(s.readyState===WebSocket.OPEN){if(s.bufferedAmount>1024*1024)return s.terminate();s.send(JSON.stringify({...msg,serverNow:now()}));}}
-  function snapshot(uid){const m=current(uid);return{type:'state',user:profile(uid),onlineUsers:Object.values(state.users).filter(u=>online(u.id)).map(u=>({id:u.id,nickname:u.nickname,busy:!!active(u.id)})),leaderboard:leaderboard(),queued:queue.has(uid),queueUntil:queue.get(uid)||null,incomingInvites:[...invites.values()].filter(i=>i.to===uid),outgoingInvites:[...invites.values()].filter(i=>i.from===uid),match:m?G.view(m,uid,state.users,config):null};}
-  function broadcast(){for(const s of sockets)if(state.users[s.uid])send(s,snapshot(s.uid));}
-  function award(){for(const m of Object.values(state.matches))if(m.phase==='finished'&&!m.awarded){m.awarded=true;if(m.winnerId&&state.users[m.winnerId])state.users[m.winnerId].onlineWins=(state.users[m.winnerId].onlineWins||0)+1;}}
-  function tx(fn,{publish=true}={}){
-    const task=chain.then(async()=>{
-      const before=structuredClone(state),q0=new Map(queue),i0=new Map(invites);
-      try{const result=await fn();award();await store.save(state);healthy=true;if(publish)broadcast();return result;}
-      catch(e){state=before;queue.clear();for(const [k,v]of q0)queue.set(k,v);invites.clear();for(const [k,v]of i0)invites.set(k,v);if(!e.status){healthy=false;console.error('Transaction failed:',e.message);}throw e;}
-    });chain=task.catch(()=>{});return task;
+  const store = await openStore({
+    dataDir:
+      options.dataDir || process.env.DATA_DIR || path.join(__dirname, "data"),
+    databaseUrl: options.databaseUrl ?? process.env.DATABASE_URL,
+  });
+  let state = (await store.load()) || {
+    version: 2,
+    users: {},
+    sessions: {},
+    matches: {},
+    solo: {},
+  };
+  if (state.version !== 2)
+    throw new Error(
+      "Unsupported database version. Restore a compatible backup.",
+    );
+  const queue = new Map(),
+    invites = new Map(),
+    sockets = new Set();
+  let chain = Promise.resolve(),
+    shuttingDown = false,
+    healthy = true,
+    lastGC = 0;
+  const now = () => Date.now();
+  const online = (uid) =>
+    [...sockets].some((s) => s.uid === uid && s.readyState === WebSocket.OPEN);
+  const active = (uid) =>
+    Object.values(state.matches).find(
+      (m) => m.phase !== "finished" && m.players.includes(uid),
+    );
+  const current = (uid) =>
+    active(uid) ||
+    Object.values(state.matches)
+      .filter(
+        (m) =>
+          m.phase === "finished" &&
+          m.players.includes(uid) &&
+          !m.dismissed.includes(uid),
+      )
+      .sort((a, b) => b.finishedAt - a.finishedAt)[0] ||
+    null;
+  const userPublic = (u) =>
+    u
+      ? {
+          id: u.id,
+          login: u.login,
+          nickname: u.nickname,
+          bestDuelStreak: u.bestDuelStreak,
+          onlineWins: u.onlineWins || 0,
+        }
+      : null;
+  const leaderboard = () =>
+    Object.values(state.users)
+      .filter((u) => u.bestDuelStreak > 0)
+      .sort(
+        (a, b) =>
+          b.bestDuelStreak - a.bestDuelStreak ||
+          a.nickname.localeCompare(b.nickname),
+      )
+      .slice(0, 10)
+      .map((u) => ({
+        id: u.id,
+        nickname: u.nickname,
+        bestDuelStreak: u.bestDuelStreak,
+      }));
+  const profile = (uid) => {
+    const u = state.users[uid];
+    if (!u) return null;
+    const mini = (id) =>
+      state.users[id]
+        ? { id, nickname: state.users[id].nickname, online: online(id) }
+        : null;
+    return {
+      ...userPublic(u),
+      friends: u.friends.map(mini).filter(Boolean),
+      incomingRequests: u.incomingRequests.map(mini).filter(Boolean),
+      outgoingRequests: u.outgoingRequests.map(mini).filter(Boolean),
+    };
+  };
+  function send(s, msg) {
+    if (s.readyState === WebSocket.OPEN) {
+      if (s.bufferedAmount > 1024 * 1024) return s.terminate();
+      s.send(JSON.stringify({ ...msg, serverNow: now() }));
+    }
+  }
+  function snapshot(uid) {
+    const m = current(uid);
+    return {
+      type: "state",
+      user: profile(uid),
+      onlineUsers: Object.values(state.users)
+        .filter((u) => online(u.id))
+        .map((u) => ({ id: u.id, nickname: u.nickname, busy: !!active(u.id) })),
+      leaderboard: leaderboard(),
+      queued: queue.has(uid),
+      queueUntil: queue.get(uid) || null,
+      incomingInvites: [...invites.values()].filter((i) => i.to === uid),
+      outgoingInvites: [...invites.values()].filter((i) => i.from === uid),
+      match: m ? G.view(m, uid, state.users, config) : null,
+    };
+  }
+  function broadcast() {
+    for (const s of sockets) if (state.users[s.uid]) send(s, snapshot(s.uid));
+  }
+  function award() {
+    for (const m of Object.values(state.matches))
+      if (m.phase === "finished" && !m.awarded) {
+        m.awarded = true;
+        if (m.winnerId && state.users[m.winnerId])
+          state.users[m.winnerId].onlineWins =
+            (state.users[m.winnerId].onlineWins || 0) + 1;
+      }
+  }
+  function tx(fn, { publish = true } = {}) {
+    const task = chain.then(async () => {
+      const before = structuredClone(state),
+        q0 = new Map(queue),
+        i0 = new Map(invites);
+      try {
+        const result = await fn();
+        award();
+        await store.save(state);
+        healthy = true;
+        if (publish) broadcast();
+        return result;
+      } catch (e) {
+        state = before;
+        queue.clear();
+        for (const [k, v] of q0) queue.set(k, v);
+        invites.clear();
+        for (const [k, v] of i0) invites.set(k, v);
+        if (!e.status) {
+          healthy = false;
+          console.error("Transaction failed:", e.message);
+        }
+        throw e;
+      }
+    });
+    chain = task.catch(() => {});
+    return task;
   }
   // Surviving matches are restored, with a fresh reconnect grace period after a restart.
-  for(const m of Object.values(state.matches))if(m.phase!=='finished')for(const id of m.players)m.offline[id]=now()+config.reconnectMs;
+  for (const m of Object.values(state.matches))
+    if (m.phase !== "finished")
+      for (const id of m.players) m.offline[id] = now() + config.reconnectMs;
   await store.save(state);
-  function sessionFrom(req){
-    let token;try{token=cookie.parse(req.headers.cookie||'')[COOKIE];}catch{return null;}
-    if(!token||token.length>200)return null;
-    const key=hash(token),session=state.sessions[key];
-    return session&&session.expires>now()&&state.users[session.uid]?{...session,key}:null;
+  function sessionFrom(req) {
+    let token;
+    try {
+      token = cookie.parse(req.headers.cookie || "")[COOKIE];
+    } catch {
+      return null;
+    }
+    if (!token || token.length > 200) return null;
+    const key = hash(token),
+      session = state.sessions[key];
+    return session && session.expires > now() && state.users[session.uid]
+      ? { ...session, key }
+      : null;
   }
-  const configuredUrl=options.publicUrl||process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL;
-  const originAllowed=req=>{
-    const origin=req.headers.origin;
-    const expected=configuredUrl?new URL(configuredUrl).origin:`${req.protocol||((req.headers['x-forwarded-proto']==='https'&&process.env.TRUST_PROXY==='1')?'https':'http')}://${req.headers.host}`;
-    return !!origin&&origin===expected;
+  const configuredUrl =
+    options.publicUrl ||
+    process.env.PUBLIC_URL ||
+    process.env.RENDER_EXTERNAL_URL;
+  const originAllowed = (req) => {
+    const origin = req.headers.origin;
+    const expected = configuredUrl
+      ? new URL(configuredUrl).origin
+      : `${req.protocol || (req.headers["x-forwarded-proto"] === "https" && process.env.TRUST_PROXY === "1" ? "https" : "http")}://${req.headers.host}`;
+    return !!origin && origin === expected;
   };
-  const app=express();app.disable('x-powered-by');
-  if(process.env.TRUST_PROXY==='1')app.set('trust proxy',1);
-  const isProd=process.env.NODE_ENV==='production';
-  app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'",'data:','https://*.tile.openstreetmap.org'],connectSrc:["'self'"],fontSrc:["'self'"],frameAncestors:isProd?["'self'"]:['*'],upgradeInsecureRequests:null}},strictTransportSecurity:isProd?undefined:false,frameguard:isProd?undefined:false,crossOriginResourcePolicy:{policy:'same-origin'}}));
-  app.use('/api',rateLimit({windowMs:60000,limit:240,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Слишком много запросов. Подождите минуту.'}}));
-  app.use(express.json({limit:'8kb'}));
-  app.use((req,res,next)=>{
-    if(req.path.startsWith('/api'))res.set('Cache-Control','no-store');
-    if(!['GET','HEAD','OPTIONS'].includes(req.method)&&!originAllowed(req))return res.status(403).json({error:'Запрос разрешён только с адреса этого сайта. Обновите страницу.'});
-    req.auth=sessionFrom(req);next();
+  const app = express();
+  app.disable("x-powered-by");
+  if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
+  const isProd = process.env.NODE_ENV === "production";
+  app.use(
+    helmet({
+      referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: [
+            "'self'",
+            "data:",
+            "blob:",
+            "https://tile.openstreetmap.org",
+          ],
+          connectSrc: ["'self'", "https://tile.openstreetmap.org"],
+          fontSrc: ["'self'"],
+          frameAncestors: isProd ? ["'self'"] : ["*"],
+          upgradeInsecureRequests: null,
+        },
+      },
+      strictTransportSecurity: isProd ? undefined : false,
+      frameguard: isProd ? undefined : false,
+      crossOriginResourcePolicy: { policy: "same-origin" },
+    }),
+  );
+  app.use(
+    "/api",
+    rateLimit({
+      windowMs: 60000,
+      limit: 240,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      message: { error: "Слишком много запросов. Подождите минуту." },
+    }),
+  );
+  app.use(express.json({ limit: "8kb" }));
+  app.use((req, res, next) => {
+    if (req.path.startsWith("/api")) res.set("Cache-Control", "no-store");
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !originAllowed(req))
+      return res.status(403).json({
+        error:
+          "Запрос разрешён только с адреса этого сайта. Обновите страницу.",
+      });
+    req.auth = sessionFrom(req);
+    next();
   });
-  function requireUser(req,res,next){if(!req.auth)return res.status(401).json({error:'Войдите в аккаунт.'});next();}
-  function credentials(body){
-    const login=String(body.login||'').trim().toLowerCase(),password=body.password;
-    if(!/^[a-z0-9_.-]{3,32}$/.test(login))G.fail('Логин: 3–32 латинские буквы, цифры, точка, дефис или подчёркивание.');
-    if(typeof password!=='string'||password.length<10||Buffer.byteLength(password)>256)G.fail('Пароль: от 10 символов, не более 256 байт.');
-    return{login,password};
+  function requireUser(req, res, next) {
+    if (!req.auth) return res.status(401).json({ error: "Войдите в аккаунт." });
+    next();
   }
-  function nickname(n){const value=String(n||'').trim();if(!/^[\p{L}\p{N}_-]{3,20}$/u.test(value))G.fail('Ник: 3–20 букв, цифр, дефисов или подчёркиваний.');if(/admin|moderator|админ|модератор/i.test(value))G.fail('Выберите ник без служебного названия.');return value;}
-  function unique(login,nick,except){if(Object.values(state.users).some(u=>u.id!==except&&(u.login===login||u.nickname.toLocaleLowerCase()===nick.toLocaleLowerCase())))G.fail('Этот логин или ник уже занят.',409);}
-  function issueSession(uid,req,res){
-    const token=randomBytes(32).toString('base64url'),key=hash(token);
+  function credentials(body) {
+    const login = String(body.login || "")
+        .trim()
+        .toLowerCase(),
+      password = body.password;
+    if (!/^[a-z0-9_.-]{3,32}$/.test(login))
+      G.fail(
+        "Логин: 3–32 латинские буквы, цифры, точка, дефис или подчёркивание.",
+      );
+    if (
+      typeof password !== "string" ||
+      password.length < 10 ||
+      Buffer.byteLength(password) > 256
+    )
+      G.fail("Пароль: от 10 символов, не более 256 байт.");
+    return { login, password };
+  }
+  function nickname(n) {
+    const value = String(n || "").trim();
+    if (!/^[\p{L}\p{N}_-]{3,20}$/u.test(value))
+      G.fail("Ник: 3–20 букв, цифр, дефисов или подчёркиваний.");
+    if (/admin|moderator|админ|модератор/i.test(value))
+      G.fail("Выберите ник без служебного названия.");
+    return value;
+  }
+  function unique(login, nick, except) {
+    if (
+      Object.values(state.users).some(
+        (u) =>
+          u.id !== except &&
+          (u.login === login ||
+            u.nickname.toLocaleLowerCase() === nick.toLocaleLowerCase()),
+      )
+    )
+      G.fail("Этот логин или ник уже занят.", 409);
+  }
+  function issueSession(uid, req, res) {
+    const token = randomBytes(32).toString("base64url"),
+      key = hash(token);
     // Bound the number of sessions per user.
-    const old=Object.entries(state.sessions).filter(([,s])=>s.uid===uid).sort((a,b)=>a[1].expires-b[1].expires);
-    while(old.length>=10){delete state.sessions[old.shift()[0]];}
-    state.sessions[key]={uid,expires:now()+SESSION_MS};
-    res.cookie(COOKIE,token,{httpOnly:true,sameSite:'strict',secure:process.env.COOKIE_SECURE==='true'||req.secure,maxAge:SESSION_MS,path:'/'});
+    const old = Object.entries(state.sessions)
+      .filter(([, s]) => s.uid === uid)
+      .sort((a, b) => a[1].expires - b[1].expires);
+    while (old.length >= 10) {
+      delete state.sessions[old.shift()[0]];
+    }
+    state.sessions[key] = { uid, expires: now() + SESSION_MS };
+    res.cookie(COOKIE, token, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: process.env.COOKIE_SECURE === "true" || req.secure,
+      maxAge: SESSION_MS,
+      path: "/",
+    });
     return key;
   }
-  const authLimit=rateLimit({windowMs:15*60000,limit:30,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Слишком много попыток входа. Повторите через 15 минут.'}});
-  app.get('/healthz',(req,res)=>res.status(healthy&&!shuttingDown?200:503).json({ok:healthy&&!shuttingDown,version:'2.0.0',storage:store.kind}));
-  app.get('/api/config',(req,res)=>res.json({version:'2.0.0',roundSec:config.roundMs/1000,targetScore:config.targetScore,maxRounds:config.maxRounds,reconnectSec:config.reconnectMs/1000,dataset:{version:G.dataset.version,status:G.dataset.status,source:G.dataset.source,snapshotDate:G.dataset.snapshotDate,methodology:G.dataset.methodology||null,license:G.dataset.license||null},cityCount:G.cities.length}));
-  app.get('/api/me',(req,res)=>res.json({user:req.auth?profile(req.auth.uid):null}));
-  app.get('/api/leaderboard',(req,res)=>res.json({rows:leaderboard()}));
-  app.post('/api/auth/register',authLimit,async(req,res)=>{
-    const{login,password}=credentials(req.body),nick=nickname(req.body.nickname);
-    const passwordHash=await argon2.hash(password,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
-    const result=await tx(()=>{unique(login,nick);const id=randomUUID();state.users[id]={id,login,nickname:nick,passwordHash,createdAt:now(),bestDuelStreak:0,onlineWins:0,friends:[],incomingRequests:[],outgoingRequests:[]};issueSession(id,req,res);return{user:profile(id)};});
+  const authLimit = rateLimit({
+    windowMs: 15 * 60000,
+    limit: 30,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      error: "Слишком много попыток входа. Повторите через 15 минут.",
+    },
+  });
+  app.get("/healthz", (req, res) =>
+    res.status(healthy && !shuttingDown ? 200 : 503).json({
+      ok: healthy && !shuttingDown,
+      version: "3.0.0",
+      storage: store.kind,
+    }),
+  );
+  app.get("/api/config", (req, res) =>
+    res.json({
+      version: "3.0.0",
+      roundSec: config.roundMs / 1000,
+      targetScore: config.targetScore,
+      maxRounds: config.maxRounds,
+      reconnectSec: config.reconnectMs / 1000,
+      dataset: {
+        version: G.dataset.version,
+        status: G.dataset.status,
+        source: G.dataset.source,
+        snapshotDate: G.dataset.snapshotDate,
+        methodology: G.dataset.methodology || null,
+        license: G.dataset.license || null,
+      },
+      cityCount: G.cities.length,
+    }),
+  );
+  app.get("/api/me", (req, res) =>
+    res.json({ user: req.auth ? profile(req.auth.uid) : null }),
+  );
+  app.get("/api/leaderboard", (req, res) => res.json({ rows: leaderboard() }));
+  app.post("/api/auth/register", authLimit, async (req, res) => {
+    const { login, password } = credentials(req.body),
+      nick = nickname(req.body.nickname);
+    const passwordHash = await argon2.hash(password, {
+      type: argon2.argon2id,
+      memoryCost: 19456,
+      timeCost: 2,
+      parallelism: 1,
+    });
+    const result = await tx(() => {
+      unique(login, nick);
+      const id = randomUUID();
+      state.users[id] = {
+        id,
+        login,
+        nickname: nick,
+        passwordHash,
+        createdAt: now(),
+        bestDuelStreak: 0,
+        onlineWins: 0,
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+      };
+      issueSession(id, req, res);
+      return { user: profile(id) };
+    });
     res.status(201).json(result);
   });
   // A fixed dummy hash makes the unknown-user path perform password verification too.
-  const dummyHash=await argon2.hash(randomBytes(32),{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
-  app.post('/api/auth/login',authLimit,async(req,res)=>{
-    const{login,password}=credentials(req.body);const u=Object.values(state.users).find(u=>u.login===login);
-    const valid=await argon2.verify(u?.passwordHash||dummyHash,password);
-    if(!u||!valid)G.fail('Неверный логин или пароль.',401);
-    const result=await tx(()=>{issueSession(u.id,req,res);return{user:profile(u.id)};});res.json(result);
+  const dummyHash = await argon2.hash(randomBytes(32), {
+    type: argon2.argon2id,
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
   });
-  app.post('/api/auth/logout',requireUser,async(req,res)=>{
-    const key=req.auth.key;await tx(()=>{delete state.sessions[key];});res.clearCookie(COOKIE,{path:'/',sameSite:'strict',secure:process.env.COOKIE_SECURE==='true'||req.secure,httpOnly:true});
-    for(const s of sockets)if(s.sessionKey===key)s.close(4001,'Signed out');res.json({ok:true});
-  });
-  app.patch('/api/profile',requireUser,async(req,res)=>{
-    const nick=nickname(req.body.nickname),login=String(req.body.login||'').trim().toLowerCase();
-    if(!/^[a-z0-9_.-]{3,32}$/.test(login))G.fail('Некорректный логин.');
-    await tx(async()=>{const u=state.users[req.auth.uid];unique(login,nick,u.id);
-      if(login!==u.login||req.body.newPassword){if(typeof req.body.currentPassword!=='string'||!(await argon2.verify(u.passwordHash,req.body.currentPassword)))G.fail('Для смены логина или пароля введите текущий пароль.',403);}
-      if(req.body.newPassword){credentials({login,password:req.body.newPassword});u.passwordHash=await argon2.hash(req.body.newPassword,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});for(const[k,s]of Object.entries(state.sessions))if(s.uid===u.id&&k!==req.auth.key)delete state.sessions[k];}
-      u.nickname=nick;u.login=login;
+  app.post("/api/auth/login", authLimit, async (req, res) => {
+    const { login, password } = credentials(req.body);
+    const u = Object.values(state.users).find((u) => u.login === login);
+    const valid = await argon2.verify(u?.passwordHash || dummyHash, password);
+    if (!u || !valid) G.fail("Неверный логин или пароль.", 401);
+    const result = await tx(() => {
+      issueSession(u.id, req, res);
+      return { user: profile(u.id) };
     });
-    for(const s of sockets)if(!state.sessions[s.sessionKey])s.close(4001,'Session revoked');res.json({user:profile(req.auth.uid)});
+    res.json(result);
   });
-  app.get('/api/users',requireUser,(req,res)=>{const q=String(req.query.q||'').trim().toLocaleLowerCase().slice(0,32);res.json({users:Object.values(state.users).filter(u=>u.id!==req.auth.uid&&(!q||u.nickname.toLocaleLowerCase().includes(q))).slice(0,20).map(u=>({id:u.id,nickname:u.nickname,online:online(u.id)}))});});
-  app.post('/api/friends/request',requireUser,async(req,res)=>{await tx(()=>{
-    const me=state.users[req.auth.uid],them=own(state.users,req.body.targetId);if(!them||them.id===me.id)G.fail('Выберите другого игрока.');
-    if(me.friends.includes(them.id))G.fail('Вы уже друзья.',409);
-    if(them.incomingRequests.includes(me.id))return;
-    if(me.incomingRequests.includes(them.id)){me.incomingRequests=me.incomingRequests.filter(id=>id!==them.id);them.outgoingRequests=them.outgoingRequests.filter(id=>id!==me.id);me.friends.push(them.id);them.friends.push(me.id);return;}
-    them.incomingRequests.push(me.id);me.outgoingRequests.push(them.id);
-  });res.json({user:profile(req.auth.uid)});});
-  app.post('/api/friends/respond',requireUser,async(req,res)=>{await tx(()=>{
-    const me=state.users[req.auth.uid],them=own(state.users,req.body.requesterId);if(!them||!me.incomingRequests.includes(them.id))G.fail('Заявка не найдена.',404);
-    if(typeof req.body.accept!=='boolean')G.fail('Некорректное решение.');
-    me.incomingRequests=me.incomingRequests.filter(id=>id!==them.id);them.outgoingRequests=them.outgoingRequests.filter(id=>id!==me.id);
-    if(req.body.accept){if(!me.friends.includes(them.id))me.friends.push(them.id);if(!them.friends.includes(me.id))them.friends.push(me.id);}
-  });res.json({user:profile(req.auth.uid)});});
-  app.delete('/api/friends/:id',requireUser,async(req,res)=>{await tx(()=>{const me=state.users[req.auth.uid],them=own(state.users,req.params.id);me.friends=me.friends.filter(id=>id!==req.params.id);if(them)them.friends=them.friends.filter(id=>id!==me.id);});res.json({user:profile(req.auth.uid)});});
-  app.post('/api/solo/new',requireUser,async(req,res)=>{const q=await tx(()=>{const uid=req.auth.uid,prev=state.solo[uid];if(prev&&!prev.answered&&prev.expires>now()&&!req.body.skip)return G.soloView(prev);const next=G.soloQuestion(prev,now());state.solo[uid]=next;return G.soloView(next);},{publish:false});res.json(q);});
-  app.post('/api/solo/answer',requireUser,async(req,res)=>{const result=await tx(()=>{
-    const uid=req.auth.uid,q=state.solo[uid];if(!q||q.id!==req.body.questionId||q.answered)G.fail('Это задание уже отвечено или устарело.',409);
-    if(now()>q.expires)G.fail('Задание устарело. Возьмите следующую пару.',409);
-    if(req.body.choice!==0&&req.body.choice!==1)G.fail('Выберите город.');
-    const values=q.pair.map(id=>G.cityMap.get(id).stats[q.catKey]),winner=values[0]>values[1]?0:1;
-    q.answered=true;q.correct=req.body.choice===winner;q.streak=q.correct?q.streak+1:0;q.result={values,winner,correct:q.correct,streak:q.streak};
-    state.users[uid].bestDuelStreak=Math.max(state.users[uid].bestDuelStreak,q.streak);return q.result;
-  });res.json(result);});
-  app.use(express.static(path.join(__dirname,'public'),{dotfiles:'deny',index:'index.html',etag:true,maxAge:0}));
-  for(const route of ['/clash.html','/manual.html','/coop.html'])app.get(route,(req,res)=>res.redirect('/#'+({'/clash.html':'solo','/manual.html':'compare','/coop.html':'online'}[route])));
-  app.use((req,res)=>res.status(404).json({error:'Страница не найдена.'}));
-  app.use((err,req,res,next)=>{if(res.headersSent)return next(err);const status=err.status||500;if(status>=500)console.error('HTTP error:',err.message);if(status>=500)res.removeHeader('Set-Cookie');res.status(status).json({error:status>=500?'Сервер временно недоступен. Повторите запрос.':err.message});});
-  const server=http.createServer(app);server.requestTimeout=15000;server.headersTimeout=10000;
-  const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
-  server.on('upgrade',(req,socket,head)=>{
-    if(shuttingDown||req.url!=='/ws'||!originAllowed(req)){socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}
-    const auth=sessionFrom(req);if(!auth){socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');return;}
-    if([...sockets].filter(s=>s.uid===auth.uid).length>=8){socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');return;}
-    wss.handleUpgrade(req,socket,head,ws=>{ws.uid=auth.uid;ws.sessionKey=auth.key;wss.emit('connection',ws,req);});
-  });
-  function removeInvites(uid){for(const[id,i]of invites)if(i.from===uid||i.to===uid)invites.delete(id);}
-  function matchPlayers(a,b){
-    if(a===b||active(a)||active(b)||!online(a)||!online(b))G.fail('Игрок недоступен или уже в матче.',409);
-    queue.delete(a);queue.delete(b);removeInvites(a);removeInvites(b);
-    for(const m of Object.values(state.matches))if(m.phase==='finished')for(const uid of [a,b])if(m.players.includes(uid)&&!m.dismissed.includes(uid))m.dismissed.push(uid);
-    const m=G.newMatch([a,b],now(),config);state.matches[m.id]=m;return m;
-  }
-  function findMatch(uid,msg){const m=own(state.matches,msg.matchId);if(!m||!m.players.includes(uid))G.fail('Матч не найден или вы не его участник.',403);return m;}
-  function command(uid,msg){
-    if(!msg||typeof msg!=='object'||typeof msg.type!=='string')G.fail('Некорректное сообщение.');
-    if(msg.type==='queue_join'){
-      if(active(uid))G.fail('Вы уже в матче.',409);removeInvites(uid);queue.set(uid,now()+config.queueMs);
-      const opponent=[...queue.entries()].find(([id,until])=>id!==uid&&until>now()&&online(id)&&!active(id))?.[0];if(opponent)matchPlayers(opponent,uid);
-    }else if(msg.type==='queue_cancel'){queue.delete(uid);
-    }else if(msg.type==='invite_send'){
-      const to=msg.targetId;if(to===uid||!own(state.users,to))G.fail('Выберите другого игрока.');
-      if(!online(to)||active(to)||active(uid))G.fail('Игрок не в сети или уже занят.',409);
-      if([...invites.values()].some(i=>i.from===uid&&i.to===to))G.fail('Приглашение уже отправлено.',409);
-      if([...invites.values()].filter(i=>i.from===uid).length>=3)G.fail('Дождитесь ответа на предыдущие приглашения.',429);
-      queue.delete(uid);const id=randomUUID();invites.set(id,{id,from:uid,to,fromNick:state.users[uid].nickname,toNick:state.users[to].nickname,expires:now()+config.inviteMs});
-    }else if(msg.type==='invite_cancel'){
-      const i=invites.get(msg.inviteId);if(!i||i.from!==uid)G.fail('Приглашение не найдено.',404);invites.delete(i.id);
-    }else if(msg.type==='invite_respond'){
-      const i=invites.get(msg.inviteId);if(!i||i.to!==uid||i.expires<now())G.fail('Приглашение истекло или отменено.',409);
-      if(typeof msg.accept!=='boolean')G.fail('Некорректное решение.');invites.delete(i.id);if(msg.accept)matchPlayers(i.from,uid);
-    }else if(msg.type==='answer'){
-      const m=findMatch(uid,msg);G.answer(m,uid,msg.value,msg.round,now(),config);
-    }else if(msg.type==='ready'){
-      const m=findMatch(uid,msg);if(m.phase!=='result'||m.round!==msg.round)G.fail('Дождитесь результата текущего раунда.',409);
-      if(!m.ready.includes(uid))m.ready.push(uid);if(m.players.every(id=>m.ready.includes(id))&&m.players.every(online))G.startRound(m,now(),config);
-    }else if(msg.type==='leave'){
-      const m=findMatch(uid,msg);if(m.phase!=='finished'){const other=m.players.find(id=>id!==uid);G.finishMatch(m,other,'leave',now());}m.dismissed.push(uid);
-    }else if(msg.type==='dismiss'){
-      const m=findMatch(uid,msg);if(m.phase!=='finished')G.fail('Сначала завершите матч.',409);if(!m.dismissed.includes(uid))m.dismissed.push(uid);
-    }else G.fail('Неизвестная команда.');
-    return {ok:true};
-  }
-  wss.on('connection',ws=>{
-    ws.alive=true;ws.messageTimes=[];sockets.add(ws);ws.on('pong',()=>ws.alive=true);ws.on('error',e=>console.warn('WebSocket:',e.message));
-    tx(()=>{const m=active(ws.uid);if(m){delete m.offline[ws.uid];if(m.phase==='result'&&m.players.every(id=>m.ready.includes(id))&&m.players.every(online))G.startRound(m,now(),config);}}).catch(()=>send(ws,{type:'error',error:'Не удалось восстановить состояние. Переподключитесь.'}));
-    ws.on('message',async data=>{
-      if(shuttingDown)return;
-      let msg;try{msg=JSON.parse(data.toString());}catch{return send(ws,{type:'error',error:'Некорректный JSON.'});}
-      const reqId=typeof msg?.requestId==='string'&&msg.requestId.length<=80?msg.requestId:null;
-      try{
-        if(!state.sessions[ws.sessionKey]||state.sessions[ws.sessionKey].expires<=now()){ws.close(4001,'Session expired');return;}
-        ws.messageTimes=ws.messageTimes.filter(t=>t>now()-10000);if(ws.messageTimes.length>=40)G.fail('Слишком много действий. Подождите.',429);ws.messageTimes.push(now());
-        if(msg?.type==='sync'){await chain;send(ws,snapshot(ws.uid));send(ws,{type:'ack',requestId:reqId,ok:true});return;}
-        const answer=await tx(()=>command(ws.uid,msg));send(ws,{type:'ack',requestId:reqId,...answer});
-      }catch(e){send(ws,{type:'ack',requestId:reqId,ok:false,error:e.status?e.message:'Сервер временно недоступен. Повторите действие.'});}
+  app.post("/api/auth/logout", requireUser, async (req, res) => {
+    const key = req.auth.key;
+    await tx(() => {
+      delete state.sessions[key];
     });
-    ws.on('close',()=>{sockets.delete(ws);if(shuttingDown)return;tx(()=>{if(!online(ws.uid)){queue.delete(ws.uid);removeInvites(ws.uid);const m=active(ws.uid);if(m)m.offline[ws.uid]=now()+config.reconnectMs;}}).catch(()=>{});});
+    res.clearCookie(COOKIE, {
+      path: "/",
+      sameSite: "strict",
+      secure: process.env.COOKIE_SECURE === "true" || req.secure,
+      httpOnly: true,
+    });
+    for (const s of sockets)
+      if (s.sessionKey === key) s.close(4001, "Signed out");
+    res.json({ ok: true });
   });
-  async function tick(){
-    const t=now();let needed=t-lastGC>3600000;
-    if([...queue.values()].some(x=>x<=t)||[...invites.values()].some(i=>i.expires<=t))needed=true;
-    if(Object.values(state.matches).some(m=>m.phase!=='finished'&&((m.phase==='round'&&m.deadline<=t)||(m.phase==='result'&&m.resultAt+config.resultIdleMs<=t)||Object.values(m.offline).some(x=>x<=t))))needed=true;
-    if(!needed)return;
-    await tx(()=>{
-      for(const[id,until]of queue)if(until<=t)queue.delete(id);
-      for(const[id,i]of invites)if(i.expires<=t)invites.delete(id);
-      for(const m of Object.values(state.matches)){
-        if(m.phase==='finished')continue;
-        const expired=m.players.filter(id=>m.offline[id]&&m.offline[id]<=t&&!online(id));
-        if(expired.length){const connected=m.players.filter(online);G.finishMatch(m,connected.length===1?connected[0]:null,'disconnect',t);continue;}
-        if(m.phase==='round'&&m.deadline<=t)G.finishRound(m,t,config);
-        if(m.phase==='result'&&m.resultAt+config.resultIdleMs<=t){const readyOnline=m.ready.filter(online);G.finishMatch(m,readyOnline.length===1?readyOnline[0]:null,'idle',t);}
+  app.patch("/api/profile", requireUser, async (req, res) => {
+    const nick = nickname(req.body.nickname),
+      login = String(req.body.login || "")
+        .trim()
+        .toLowerCase();
+    if (!/^[a-z0-9_.-]{3,32}$/.test(login)) G.fail("Некорректный логин.");
+    await tx(async () => {
+      const u = state.users[req.auth.uid];
+      unique(login, nick, u.id);
+      if (login !== u.login || req.body.newPassword) {
+        if (
+          typeof req.body.currentPassword !== "string" ||
+          !(await argon2.verify(u.passwordHash, req.body.currentPassword))
+        )
+          G.fail("Для смены логина или пароля введите текущий пароль.", 403);
       }
-      if(t-lastGC>3600000){for(const[k,s]of Object.entries(state.sessions))if(s.expires<t)delete state.sessions[k];for(const[id,m]of Object.entries(state.matches))if(m.finishedAt&&m.finishedAt<t-86400000)delete state.matches[id];for(const[id,q]of Object.entries(state.solo))if(q.expires<t-86400000)delete state.solo[id];lastGC=t;}
+      if (req.body.newPassword) {
+        credentials({ login, password: req.body.newPassword });
+        u.passwordHash = await argon2.hash(req.body.newPassword, {
+          type: argon2.argon2id,
+          memoryCost: 19456,
+          timeCost: 2,
+          parallelism: 1,
+        });
+        for (const [k, s] of Object.entries(state.sessions))
+          if (s.uid === u.id && k !== req.auth.key) delete state.sessions[k];
+      }
+      u.nickname = nick;
+      u.login = login;
+    });
+    for (const s of sockets)
+      if (!state.sessions[s.sessionKey]) s.close(4001, "Session revoked");
+    res.json({ user: profile(req.auth.uid) });
+  });
+  app.get("/api/users", requireUser, (req, res) => {
+    const q = String(req.query.q || "")
+      .trim()
+      .toLocaleLowerCase()
+      .slice(0, 32);
+    res.json({
+      users: Object.values(state.users)
+        .filter(
+          (u) =>
+            u.id !== req.auth.uid &&
+            (!q || u.nickname.toLocaleLowerCase().includes(q)),
+        )
+        .slice(0, 20)
+        .map((u) => ({ id: u.id, nickname: u.nickname, online: online(u.id) })),
+    });
+  });
+  app.post("/api/friends/request", requireUser, async (req, res) => {
+    await tx(() => {
+      const me = state.users[req.auth.uid],
+        them = own(state.users, req.body.targetId);
+      if (!them || them.id === me.id) G.fail("Выберите другого игрока.");
+      if (me.friends.includes(them.id)) G.fail("Вы уже друзья.", 409);
+      if (them.incomingRequests.includes(me.id)) return;
+      if (me.incomingRequests.includes(them.id)) {
+        me.incomingRequests = me.incomingRequests.filter(
+          (id) => id !== them.id,
+        );
+        them.outgoingRequests = them.outgoingRequests.filter(
+          (id) => id !== me.id,
+        );
+        me.friends.push(them.id);
+        them.friends.push(me.id);
+        return;
+      }
+      them.incomingRequests.push(me.id);
+      me.outgoingRequests.push(them.id);
+    });
+    res.json({ user: profile(req.auth.uid) });
+  });
+  app.post("/api/friends/respond", requireUser, async (req, res) => {
+    await tx(() => {
+      const me = state.users[req.auth.uid],
+        them = own(state.users, req.body.requesterId);
+      if (!them || !me.incomingRequests.includes(them.id))
+        G.fail("Заявка не найдена.", 404);
+      if (typeof req.body.accept !== "boolean") G.fail("Некорректное решение.");
+      me.incomingRequests = me.incomingRequests.filter((id) => id !== them.id);
+      them.outgoingRequests = them.outgoingRequests.filter(
+        (id) => id !== me.id,
+      );
+      if (req.body.accept) {
+        if (!me.friends.includes(them.id)) me.friends.push(them.id);
+        if (!them.friends.includes(me.id)) them.friends.push(me.id);
+      }
+    });
+    res.json({ user: profile(req.auth.uid) });
+  });
+  app.delete("/api/friends/:id", requireUser, async (req, res) => {
+    await tx(() => {
+      const me = state.users[req.auth.uid],
+        them = own(state.users, req.params.id);
+      me.friends = me.friends.filter((id) => id !== req.params.id);
+      if (them) them.friends = them.friends.filter((id) => id !== me.id);
+    });
+    res.json({ user: profile(req.auth.uid) });
+  });
+  app.post("/api/solo/new", requireUser, async (req, res) => {
+    const q = await tx(
+      () => {
+        const uid = req.auth.uid,
+          prev = state.solo[uid];
+        if (prev && !prev.answered && prev.expires > now() && !req.body.skip)
+          return G.soloView(prev);
+        const next = G.soloQuestion(prev, now());
+        state.solo[uid] = next;
+        return G.soloView(next);
+      },
+      { publish: false },
+    );
+    res.json(q);
+  });
+  app.post("/api/solo/answer", requireUser, async (req, res) => {
+    const result = await tx(() => {
+      const uid = req.auth.uid,
+        q = state.solo[uid];
+      if (!q || q.id !== req.body.questionId || q.answered)
+        G.fail("Это задание уже отвечено или устарело.", 409);
+      if (now() > q.expires)
+        G.fail("Задание устарело. Возьмите следующую пару.", 409);
+      if (req.body.choice !== 0 && req.body.choice !== 1)
+        G.fail("Выберите город.");
+      const values = q.pair.map((id) => G.cityMap.get(id).stats[q.catKey]),
+        winner = values[0] > values[1] ? 0 : 1;
+      q.answered = true;
+      q.correct = req.body.choice === winner;
+      q.streak = q.correct ? q.streak + 1 : 0;
+      q.result = { values, winner, correct: q.correct, streak: q.streak };
+      state.users[uid].bestDuelStreak = Math.max(
+        state.users[uid].bestDuelStreak,
+        q.streak,
+      );
+      return q.result;
+    });
+    res.json(result);
+  });
+  app.use(
+    express.static(path.join(__dirname, "public"), {
+      dotfiles: "deny",
+      index: "index.html",
+      etag: true,
+      maxAge: 0,
+    }),
+  );
+  for (const route of ["/clash.html", "/manual.html", "/coop.html"])
+    app.get(route, (req, res) =>
+      res.redirect(
+        "/#" +
+          {
+            "/clash.html": "solo",
+            "/manual.html": "compare",
+            "/coop.html": "online",
+          }[route],
+      ),
+    );
+  app.use((req, res) =>
+    res.status(404).json({ error: "Страница не найдена." }),
+  );
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status || 500;
+    if (status >= 500) console.error("HTTP error:", err.message);
+    if (status >= 500) res.removeHeader("Set-Cookie");
+    res.status(status).json({
+      error:
+        status >= 500
+          ? "Сервер временно недоступен. Повторите запрос."
+          : err.message,
+    });
+  });
+  const server = http.createServer(app);
+  server.requestTimeout = 15000;
+  server.headersTimeout = 10000;
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 4096,
+    perMessageDeflate: false,
+  });
+  server.on("upgrade", (req, socket, head) => {
+    if (shuttingDown || req.url !== "/ws" || !originAllowed(req)) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    const auth = sessionFrom(req);
+    if (!auth) {
+      socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    if ([...sockets].filter((s) => s.uid === auth.uid).length >= 8) {
+      socket.end("HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      ws.uid = auth.uid;
+      ws.sessionKey = auth.key;
+      wss.emit("connection", ws, req);
+    });
+  });
+  function removeInvites(uid) {
+    for (const [id, i] of invites)
+      if (i.from === uid || i.to === uid) invites.delete(id);
+  }
+  function matchPlayers(a, b) {
+    if (a === b || active(a) || active(b) || !online(a) || !online(b))
+      G.fail("Игрок недоступен или уже в матче.", 409);
+    queue.delete(a);
+    queue.delete(b);
+    removeInvites(a);
+    removeInvites(b);
+    for (const m of Object.values(state.matches))
+      if (m.phase === "finished")
+        for (const uid of [a, b])
+          if (m.players.includes(uid) && !m.dismissed.includes(uid))
+            m.dismissed.push(uid);
+    const m = G.newMatch([a, b], now(), config);
+    state.matches[m.id] = m;
+    return m;
+  }
+  function findMatch(uid, msg) {
+    const m = own(state.matches, msg.matchId);
+    if (!m || !m.players.includes(uid))
+      G.fail("Матч не найден или вы не его участник.", 403);
+    return m;
+  }
+  function command(uid, msg) {
+    if (!msg || typeof msg !== "object" || typeof msg.type !== "string")
+      G.fail("Некорректное сообщение.");
+    if (msg.type === "queue_join") {
+      if (active(uid)) G.fail("Вы уже в матче.", 409);
+      removeInvites(uid);
+      queue.set(uid, now() + config.queueMs);
+      const opponent = [...queue.entries()].find(
+        ([id, until]) =>
+          id !== uid && until > now() && online(id) && !active(id),
+      )?.[0];
+      if (opponent) matchPlayers(opponent, uid);
+    } else if (msg.type === "queue_cancel") {
+      queue.delete(uid);
+    } else if (msg.type === "invite_send") {
+      const to = msg.targetId;
+      if (to === uid || !own(state.users, to))
+        G.fail("Выберите другого игрока.");
+      if (!online(to) || active(to) || active(uid))
+        G.fail("Игрок не в сети или уже занят.", 409);
+      if ([...invites.values()].some((i) => i.from === uid && i.to === to))
+        G.fail("Приглашение уже отправлено.", 409);
+      if ([...invites.values()].filter((i) => i.from === uid).length >= 3)
+        G.fail("Дождитесь ответа на предыдущие приглашения.", 429);
+      queue.delete(uid);
+      const id = randomUUID();
+      invites.set(id, {
+        id,
+        from: uid,
+        to,
+        fromNick: state.users[uid].nickname,
+        toNick: state.users[to].nickname,
+        expires: now() + config.inviteMs,
+      });
+    } else if (msg.type === "invite_cancel") {
+      const i = invites.get(msg.inviteId);
+      if (!i || i.from !== uid) G.fail("Приглашение не найдено.", 404);
+      invites.delete(i.id);
+    } else if (msg.type === "invite_respond") {
+      const i = invites.get(msg.inviteId);
+      if (!i || i.to !== uid || i.expires < now())
+        G.fail("Приглашение истекло или отменено.", 409);
+      if (typeof msg.accept !== "boolean") G.fail("Некорректное решение.");
+      invites.delete(i.id);
+      if (msg.accept) matchPlayers(i.from, uid);
+    } else if (msg.type === "answer") {
+      const m = findMatch(uid, msg);
+      G.answer(m, uid, msg.value, msg.round, now(), config);
+    } else if (msg.type === "ready") {
+      const m = findMatch(uid, msg);
+      if (m.phase !== "result" || m.round !== msg.round)
+        G.fail("Дождитесь результата текущего раунда.", 409);
+      if (!m.ready.includes(uid)) m.ready.push(uid);
+      if (
+        m.players.every((id) => m.ready.includes(id)) &&
+        m.players.every(online)
+      )
+        G.startRound(m, now(), config);
+    } else if (msg.type === "leave") {
+      const m = findMatch(uid, msg);
+      if (m.phase !== "finished") {
+        const other = m.players.find((id) => id !== uid);
+        G.finishMatch(m, other, "leave", now());
+      }
+      m.dismissed.push(uid);
+    } else if (msg.type === "dismiss") {
+      const m = findMatch(uid, msg);
+      if (m.phase !== "finished") G.fail("Сначала завершите матч.", 409);
+      if (!m.dismissed.includes(uid)) m.dismissed.push(uid);
+    } else G.fail("Неизвестная команда.");
+    return { ok: true };
+  }
+  wss.on("connection", (ws) => {
+    ws.alive = true;
+    ws.messageTimes = [];
+    sockets.add(ws);
+    ws.on("pong", () => (ws.alive = true));
+    ws.on("error", (e) => console.warn("WebSocket:", e.message));
+    tx(() => {
+      const m = active(ws.uid);
+      if (m) {
+        delete m.offline[ws.uid];
+        if (
+          m.phase === "result" &&
+          m.players.every((id) => m.ready.includes(id)) &&
+          m.players.every(online)
+        )
+          G.startRound(m, now(), config);
+      }
+    }).catch(() =>
+      send(ws, {
+        type: "error",
+        error: "Не удалось восстановить состояние. Переподключитесь.",
+      }),
+    );
+    ws.on("message", async (data) => {
+      if (shuttingDown) return;
+      let msg;
+      try {
+        msg = JSON.parse(data.toString());
+      } catch {
+        return send(ws, { type: "error", error: "Некорректный JSON." });
+      }
+      const reqId =
+        typeof msg?.requestId === "string" && msg.requestId.length <= 80
+          ? msg.requestId
+          : null;
+      try {
+        if (
+          !state.sessions[ws.sessionKey] ||
+          state.sessions[ws.sessionKey].expires <= now()
+        ) {
+          ws.close(4001, "Session expired");
+          return;
+        }
+        ws.messageTimes = ws.messageTimes.filter((t) => t > now() - 10000);
+        if (ws.messageTimes.length >= 40)
+          G.fail("Слишком много действий. Подождите.", 429);
+        ws.messageTimes.push(now());
+        if (msg?.type === "sync") {
+          await chain;
+          send(ws, snapshot(ws.uid));
+          send(ws, { type: "ack", requestId: reqId, ok: true });
+          return;
+        }
+        const answer = await tx(() => command(ws.uid, msg));
+        send(ws, { type: "ack", requestId: reqId, ...answer });
+      } catch (e) {
+        send(ws, {
+          type: "ack",
+          requestId: reqId,
+          ok: false,
+          error: e.status
+            ? e.message
+            : "Сервер временно недоступен. Повторите действие.",
+        });
+      }
+    });
+    ws.on("close", () => {
+      sockets.delete(ws);
+      if (shuttingDown) return;
+      tx(() => {
+        if (!online(ws.uid)) {
+          queue.delete(ws.uid);
+          removeInvites(ws.uid);
+          const m = active(ws.uid);
+          if (m) m.offline[ws.uid] = now() + config.reconnectMs;
+        }
+      }).catch(() => {});
+    });
+  });
+  async function tick() {
+    const t = now();
+    let needed = t - lastGC > 3600000;
+    if (
+      [...queue.values()].some((x) => x <= t) ||
+      [...invites.values()].some((i) => i.expires <= t)
+    )
+      needed = true;
+    if (
+      Object.values(state.matches).some(
+        (m) =>
+          m.phase !== "finished" &&
+          ((m.phase === "round" && m.deadline <= t) ||
+            (m.phase === "result" && m.resultAt + config.resultIdleMs <= t) ||
+            Object.values(m.offline).some((x) => x <= t)),
+      )
+    )
+      needed = true;
+    if (!needed) return;
+    await tx(() => {
+      for (const [id, until] of queue) if (until <= t) queue.delete(id);
+      for (const [id, i] of invites) if (i.expires <= t) invites.delete(id);
+      for (const m of Object.values(state.matches)) {
+        if (m.phase === "finished") continue;
+        const expired = m.players.filter(
+          (id) => m.offline[id] && m.offline[id] <= t && !online(id),
+        );
+        if (expired.length) {
+          const connected = m.players.filter(online);
+          G.finishMatch(
+            m,
+            connected.length === 1 ? connected[0] : null,
+            "disconnect",
+            t,
+          );
+          continue;
+        }
+        if (m.phase === "round" && m.deadline <= t) G.finishRound(m, t, config);
+        if (m.phase === "result" && m.resultAt + config.resultIdleMs <= t) {
+          const readyOnline = m.ready.filter(online);
+          G.finishMatch(
+            m,
+            readyOnline.length === 1 ? readyOnline[0] : null,
+            "idle",
+            t,
+          );
+        }
+      }
+      if (t - lastGC > 3600000) {
+        for (const [k, s] of Object.entries(state.sessions))
+          if (s.expires < t) delete state.sessions[k];
+        for (const [id, m] of Object.entries(state.matches))
+          if (m.finishedAt && m.finishedAt < t - 86400000)
+            delete state.matches[id];
+        for (const [id, q] of Object.entries(state.solo))
+          if (q.expires < t - 86400000) delete state.solo[id];
+        lastGC = t;
+      }
     });
   }
-  const ticker=setInterval(()=>tick().catch(()=>{}),250);ticker.unref();
-  const heartbeat=setInterval(()=>{for(const s of sockets){if(!state.sessions[s.sessionKey]||state.sessions[s.sessionKey].expires<=now()){s.close(4001,'Session expired');continue;}if(!s.alive){s.terminate();continue;}s.alive=false;s.ping();}},20000);heartbeat.unref();
-  async function listen(port=Number(process.env.PORT)||3000,host='0.0.0.0'){await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,host,resolve);});return server.address();}
-  async function close(){shuttingDown=true;clearInterval(ticker);clearInterval(heartbeat);for(const s of sockets)s.terminate();await new Promise(resolve=>server.close(resolve));await chain;await store.close();}
-  return{app,server,listen,close,config,storage:store.kind};
+  const ticker = setInterval(() => tick().catch(() => {}), 250);
+  ticker.unref();
+  const heartbeat = setInterval(() => {
+    for (const s of sockets) {
+      if (
+        !state.sessions[s.sessionKey] ||
+        state.sessions[s.sessionKey].expires <= now()
+      ) {
+        s.close(4001, "Session expired");
+        continue;
+      }
+      if (!s.alive) {
+        s.terminate();
+        continue;
+      }
+      s.alive = false;
+      s.ping();
+    }
+  }, 20000);
+  heartbeat.unref();
+  async function listen(
+    port = Number(process.env.PORT) || 3000,
+    host = "0.0.0.0",
+  ) {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, host, resolve);
+    });
+    return server.address();
+  }
+  async function close() {
+    shuttingDown = true;
+    clearInterval(ticker);
+    clearInterval(heartbeat);
+    for (const s of sockets) s.terminate();
+    await new Promise((resolve) => server.close(resolve));
+    await chain;
+    await store.close();
+  }
+  return { app, server, listen, close, config, storage: store.kind };
 }
-if(require.main===module){createApplication().then(async service=>{const addr=await service.listen();console.log(`Сравни города v2: port ${addr.port}, storage ${service.storage}`);let closing=false;for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{if(closing)return;closing=true;const timeout=setTimeout(()=>process.exit(1),10000);timeout.unref();service.close().then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)});});}).catch(e=>{console.error('Startup failed:',e.message);process.exit(1);});}
-module.exports={createApplication};
+if (require.main === module) {
+  createApplication()
+    .then(async (service) => {
+      const addr = await service.listen();
+      console.log(
+        `Сравни города v3: port ${addr.port}, storage ${service.storage}`,
+      );
+      let closing = false;
+      for (const sig of ["SIGINT", "SIGTERM"])
+        process.on(sig, () => {
+          if (closing) return;
+          closing = true;
+          const timeout = setTimeout(() => process.exit(1), 10000);
+          timeout.unref();
+          service
+            .close()
+            .then(() => process.exit(0))
+            .catch((e) => {
+              console.error(e);
+              process.exit(1);
+            });
+        });
+    })
+    .catch((e) => {
+      console.error("Startup failed:", e.message);
+      process.exit(1);
+    });
+}
+module.exports = { createApplication };
