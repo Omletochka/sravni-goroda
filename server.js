@@ -371,16 +371,16 @@ async function createApplication(options = {}) {
       error: "Слишком много попыток входа. Повторите через 15 минут.",
     },
   });
-  app.get("/healthz", (req, res) =>
+  app.get(["/healthz", "/readyz", "/livez"], (req, res) =>
     res.status(healthy && !shuttingDown ? 200 : 503).json({
       ok: healthy && !shuttingDown,
-      version: "3.4.0-test.1",
+      version: "3.4.0-test.2",
       storage: store.kind,
     }),
   );
   app.get("/api/config", (req, res) =>
     res.json({
-      version: "3.4.0-test.1",
+      version: "3.4.0-test.2",
       roundSec: config.roundMs / 1000,
       targetScore: config.targetScore,
       maxRounds: config.maxRounds,
@@ -672,7 +672,7 @@ async function createApplication(options = {}) {
           : err.message,
     });
   });
-  const server = http.createServer(app);
+  const server = options.httpServer || http.createServer(app);
   server.requestTimeout = 15000;
   server.headersTimeout = 10000;
   const wss = new WebSocketServer({
@@ -1104,31 +1104,36 @@ async function createApplication(options = {}) {
   return { app, server, listen, close, config, storage: store.kind };
 }
 if (require.main === module) {
-  createApplication()
-    .then(async (service) => {
+  let service, closing = false;
+  async function shutdown() {
+    if (closing) return;
+    closing = true;
+    const timeout = setTimeout(() => process.exit(1), 15000);
+    timeout.unref();
+    try { if (service) await service.close(); process.exit(0); }
+    catch { console.error("Shutdown failed."); process.exit(1); }
+  }
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, shutdown);
+  (async () => {
+    if (process.env.RENDER_PG_HANDOFF === "true" || (process.env.RENDER === "true" && process.env.DATABASE_URL && process.env.RENDER_PG_HANDOFF !== "false")) {
+      if (!process.env.DATABASE_URL) throw new Error("RENDER_PG_HANDOFF requires PostgreSQL DATABASE_URL.");
+      const { startHandoff } = require("./lib/render-handoff");
+      service = await startHandoff({ createApplication });
+      if (closing) { await service.close(); return; }
+      await service.ready;
+    } else {
+      service = await createApplication();
+      if (closing) { await service.close(); return; }
       const addr = await service.listen();
-      console.log(
-        `Сравни города v3.4-test: port ${addr.port}, storage ${service.storage}`,
-      );
-      let closing = false;
-      for (const sig of ["SIGINT", "SIGTERM"])
-        process.on(sig, () => {
-          if (closing) return;
-          closing = true;
-          const timeout = setTimeout(() => process.exit(1), 10000);
-          timeout.unref();
-          service
-            .close()
-            .then(() => process.exit(0))
-            .catch((e) => {
-              console.error(e);
-              process.exit(1);
-            });
-        });
-    })
-    .catch((e) => {
-      console.error("Startup failed:", e.message);
-      process.exit(1);
-    });
+      console.log(`Сравни города v3.4.0-test.2: port ${addr.port}, storage ${service.storage}`);
+    }
+  })().catch(async (e) => {
+    if (closing) return;
+    // Do not log credentials or a connection URL from upstream driver errors.
+    const code = typeof e.code === "string" && /^[A-Z0-9_]+$/.test(e.code) ? e.code : "STARTUP_ERROR";
+    console.error(code === "SG_STORE_BUSY" ? "Startup failed: Another game server owns this database. Run ONE instance." : `Startup failed (${code}). Check database connectivity and deployment configuration.`);
+    if (service) await service.close().catch(() => {});
+    process.exit(1);
+  });
 }
 module.exports = { createApplication };

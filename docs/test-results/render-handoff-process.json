@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "oldVersion": "3.4.0-test.1",
+  "newVersion": "3.4.0-test.2",
+  "nodeMainProcess": true,
+  "renderAutomaticDetection": true,
+  "oldNewOverlap": true,
+  "standbyReadiness503": true,
+  "liveness200WhileWaiting": true,
+  "lateOldProcessSavePreserved": true,
+  "oldCookiePreserved": true,
+  "courierSceneRevisionRolesPreserved": true,
+  "loadedFlagsClearedAfterRestart": true,
+  "gracefulSigtermExit": 0,
+  "accounts": 3,
+  "logs": "Render handoff: listening on port 44417; /livez is liveness, /healthz is database readiness.\nRender handoff: previous owner is still running; waiting without reading or writing game state.\nRender handoff: database lock acquired; persisted state loaded; game is ready.\n"
+}
