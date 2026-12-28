@@ -96,3 +96,11 @@ A successful local test is evidence for the tested scenarios, not a guarantee of
 The OSM layer checks fetch response status before decoding images (CORS supported by the selected standard provider), honours default browser caching, passes a genuine origin Referer and uses temporary blob URLs that are released after load/error/unload. Aborted tiles are cancelled on map teardown. CSP permits this exact tile host for connect and images, plus blob images, but no remote script CDN. Do not introduce anonymous proxying, cache bypass or bulk prefetch.
 
 Both themes use CSS tokens rather than bitmap inversion. Manrope is served locally, OFL text in `public/fonts/OFL.txt`. SVG icons and `atlas.svg` are local. No user accounts or secrets are stored in preferences. `test/design.py` verifies appearance, audio, map failure handling, CSP, responsive layouts and accessibility; its map requests are mocked to avoid automated tile traffic.
+
+## UI release 3.1
+
+`public/questions.js` maps all sixteen category keys to specific multiplayer and duel questions, labels and unit hints. It loads before the controller and is covered by Node and browser tests. The duel renders a next-pair action only after an answer and moves keyboard focus to it; skip is no longer offered.
+
+Preferences use `sg.preferences.v3.1`: default dark and sound enabled. Only legacy volume and reduced-motion values migrate from 3.0. Later explicit theme/sound choices persist. WebAudio still requires a user gesture and active-tab audio ownership. `UX.detent()` uses one 12ms noise buffer, band-pass filtering, gain envelope and a 55ms throttle for actual numeric input changes. Programmatic mirroring never dispatches an extra input event. The effect obeys global mute and volume; it is not part of authoritative game state.
+
+The dataset has `status: imported`, with owner-reported manual OpenStreetMap provenance, ODbL attribution and no invented snapshot date. Validator support for this metadata does not relax numerical validation. Values/coordinates/IDs are identical to 3.0.

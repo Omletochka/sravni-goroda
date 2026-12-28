@@ -51,16 +51,33 @@ window.UX = (() => {
       return true;
     }
   }
-  const key = "sg.preferences.v3";
+  const key = "sg.preferences.v3.1";
   let saved = {};
   try {
     saved = JSON.parse(localStorage.getItem(key) || "{}");
   } catch {}
+  let previousPrefs = {};
+  try {
+    previousPrefs = JSON.parse(
+      localStorage.getItem("sg.preferences.v3") || "{}",
+    );
+  } catch {}
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = {};
+  if (
+    !previousPrefs ||
+    typeof previousPrefs !== "object" ||
+    Array.isArray(previousPrefs)
+  )
+    previousPrefs = {};
+  if (!Number.isFinite(saved.volume) && Number.isFinite(previousPrefs.volume))
+    saved.volume = previousPrefs.volume;
+  if (saved.motion === undefined && previousPrefs.motion)
+    saved.motion = previousPrefs.motion;
   const prefs = {
     theme: ["light", "dark", "system"].includes(saved.theme)
       ? saved.theme
-      : "system",
-    sound: saved.sound === true,
+      : "dark",
+    sound: saved.sound !== false,
     volume: Number.isFinite(saved.volume)
       ? Math.max(0, Math.min(0.65, saved.volume))
       : 0.25,
@@ -215,6 +232,49 @@ window.UX = (() => {
         gain.disconnect();
       };
     }
+    return true;
+  }
+  let detentBuffer = null,
+    lastDetent = -Infinity;
+  function detent(direction = 1) {
+    const time = performance.now();
+    if (!audible() || time - lastDetent < 55) return false;
+    unlock();
+    if (!audio || audio.state !== "running") return false;
+    if (!detentBuffer) {
+      detentBuffer = audio.createBuffer(
+        1,
+        Math.ceil(audio.sampleRate * 0.012),
+        audio.sampleRate,
+      );
+      const channel = detentBuffer.getChannelData(0);
+      for (let i = 0; i < channel.length; i++)
+        channel[i] = (Math.random() * 2 - 1) * (1 - i / channel.length);
+    }
+    const src = audio.createBufferSource(),
+      filter = audio.createBiquadFilter(),
+      gain = audio.createGain(),
+      t = audio.currentTime;
+    src.buffer = detentBuffer;
+    src.playbackRate.value = direction < 0 ? 0.94 : 1.06;
+    filter.type = "bandpass";
+    filter.frequency.value = 1700;
+    filter.Q.value = 0.75;
+    gain.gain.setValueAtTime(prefs.volume * 0.18, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.017);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audio.destination);
+    src.start(t);
+    src.stop(t + 0.02);
+    activeVoices.add(src);
+    src.onended = () => {
+      activeVoices.delete(src);
+      src.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+    };
+    lastDetent = time;
     return true;
   }
   function once(k, sound) {
@@ -415,6 +475,7 @@ window.UX = (() => {
     set,
     apply,
     play,
+    detent,
     unlock,
     reduced,
     sync,

@@ -3,11 +3,12 @@
 (() => {
   let p = {};
   try {
-    p = JSON.parse(localStorage.getItem("sg.preferences.v3") || "{}");
+    p = JSON.parse(localStorage.getItem("sg.preferences.v3.1") || "{}");
   } catch {}
+  if (!p || typeof p !== "object" || Array.isArray(p)) p = {};
   const dark =
-    p.theme === "dark" ||
-    (!["dark", "light"].includes(p.theme) &&
+    !["light", "system"].includes(p.theme) ||
+    (p.theme === "system" &&
       matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   document.documentElement.dataset.motion =

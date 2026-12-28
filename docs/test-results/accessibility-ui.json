@@ -1,16 +1,9 @@
 {
-  "light-home": [],
-  "light-compare": [],
-  "light-solo": [],
-  "light-online": [],
-  "light-settings": [],
-  "light-login": [],
-  "light-registration": [],
-  "dark-home": [],
-  "dark-compare": [],
-  "dark-solo": [],
-  "dark-online": [],
-  "dark-settings": [],
-  "dark-login": [],
-  "dark-registration": []
+  "home": [],
+  "compare": [],
+  "solo": [],
+  "online": [],
+  "login-dialog": [],
+  "registration-dialog": [],
+  "mobile-home": []
 }

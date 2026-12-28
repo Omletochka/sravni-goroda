@@ -17,10 +17,10 @@ with sync_playwright() as p:
  page.on('pageerror',lambda e:errors.append(str(e)))
  response=page.goto(BASE,wait_until='networkidle');page.wait_for_selector('.hero')
  check('Referrer policy permits genuine cross-origin origin identification',response.headers.get('referrer-policy')=='strict-origin-when-cross-origin')
- check('Default light system theme is respected',page.locator('html').get_attribute('data-theme')=='light')
- check('Sound is opt-in and creates no tones on initial load',page.evaluate('!UX.prefs.sound && window.__tones === 0'))
- page.locator('#themeBtn').click();check('Theme button enables dark mode',page.locator('html').get_attribute('data-theme')=='dark')
- page.reload(wait_until='networkidle');check('Dark mode persists after reload',page.locator('html').get_attribute('data-theme')=='dark')
+ check('Dark theme is the default even on a light operating system',page.locator('html').get_attribute('data-theme')=='dark')
+ check('Sound is enabled by default but no audio plays before interaction',page.evaluate('UX.prefs.sound && window.__tones === 0'))
+ page.locator('#themeBtn').click();check('Theme button enables light mode',page.locator('html').get_attribute('data-theme')=='light')
+ page.reload(wait_until='networkidle');check('Light mode persists after reload',page.locator('html').get_attribute('data-theme')=='light');page.locator('#themeBtn').click()
  page.screenshot(path=str(OUT/'v3-home-dark.png'),full_page=True)
  for theme in ['dark','light']:
   if page.locator('html').get_attribute('data-theme')!=theme:page.locator('#themeBtn').click()
@@ -55,7 +55,9 @@ with sync_playwright() as p:
  check('Successful tile response decodes through real CSP',page.locator('.leaflet-tile-loaded').count()>0 and page.locator('.map-status').count()==0)
  page.locator('#preferencesBtn').click();page.locator('input[name=themeChoice][value=dark]').check();page.locator('#reduceMotion').check();page.locator('#modalClose').click()
  check('Reduced motion persists and is applied',page.locator('html').get_attribute('data-motion')=='reduced')
- page.locator('#soundBtn').click();page.wait_for_timeout(250)
+ 
+ if not page.evaluate('UX.prefs.sound'):page.locator('#soundBtn').click()
+ page.wait_for_timeout(250)
  check('Sound can be enabled explicitly',page.evaluate('UX.prefs.sound'))
  page.locator('#preferencesBtn').click();page.locator('[data-action=sound-preview]').click();page.wait_for_timeout(100)
  check('Audio preview produces native synthesized tones',page.evaluate('window.__tones>0'))
@@ -77,7 +79,7 @@ with sync_playwright() as p:
  check('Sound off and reduced-motion preferences survive reload',page.evaluate('!UX.prefs.sound && UX.prefs.motion==="reduced"'))
  # OS reduced motion cannot be overridden by the decorative-effects toggle.
  page.emulate_media(reduced_motion='reduce');page.evaluate('UX.set("motion","system")');check('System reduced-motion setting is respected',page.locator('html').get_attribute('data-motion')=='reduced')
- darkctx=b.new_context(color_scheme='dark');darkpage=darkctx.new_page();darkpage.goto(BASE,wait_until='networkidle');darkpage.wait_for_selector('.hero');check('Untouched profile follows the operating system dark theme',darkpage.locator('html').get_attribute('data-theme')=='dark');darkctx.close()
+ darkctx=b.new_context(color_scheme='dark');darkpage=darkctx.new_page();darkpage.goto(BASE,wait_until='networkidle');darkpage.wait_for_selector('.hero');check('Untouched profile also opens dark on a dark operating system',darkpage.locator('html').get_attribute('data-theme')=='dark');darkctx.close()
  # Additional axe scans cover both themes and the newly introduced settings dialog.
  axe=(Path(__file__).resolve().parents[1]/'node_modules/axe-core/axe.min.js').read_text();ac=b.new_context(bypass_csp=True,viewport={'width':1280,'height':960});ap=ac.new_page();violations={}
  for theme in ['light','dark']:

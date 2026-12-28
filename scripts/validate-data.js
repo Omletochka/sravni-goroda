@@ -3,7 +3,7 @@ const fs=require('node:fs');const cats=require('../public/categories.json');
 function validate(d){
  if(!d||!Array.isArray(d.cities)||d.cities.length<2)throw new Error('cities must contain at least two cities');
  if(typeof d.version!=='string'||!d.version||typeof d.source!=='string'||!d.source)throw new Error('Set version and source');
- if(!['unverified','verified'].includes(d.status))throw new Error('status: unverified or verified');
+ if(!['unverified','imported','verified'].includes(d.status))throw new Error('status: unverified, imported or verified');
  if(d.status==='verified'&&(!/^\d{4}-\d{2}-\d{2}$/.test(d.snapshotDate||'')||!d.methodology||!d.license))throw new Error('Verified data requires snapshotDate, methodology and license. Do not mark guessed data as verified.');
  const ids=new Set();
  for(const c of d.cities){if(typeof c.id!=='string'||ids.has(c.id))throw new Error('Missing or duplicate ID');ids.add(c.id);for(const k of ['city','country','region'])if(typeof c[k]!=='string'||!c[k])throw new Error(c.id+': missing '+k);if(!Number.isFinite(c.lat)||Math.abs(c.lat)>90||!Number.isFinite(c.lon)||Math.abs(c.lon)>180)throw new Error(c.id+': invalid coordinates');

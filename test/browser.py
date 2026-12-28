@@ -16,7 +16,7 @@ def check(name,value=True):
 with sync_playwright() as p:
  b=p.chromium.launch()
  ca=b.new_context(viewport={'width':1440,'height':1000});cb=b.new_context(viewport={'width':1280,'height':960})
- cb.add_init_script("localStorage.setItem('sg.preferences.v3',JSON.stringify({theme:'dark',sound:false}))")
+ cb.add_init_script("localStorage.setItem('sg.preferences.v3.1',JSON.stringify({theme:'dark',sound:false}))")
  a=ca.new_page();bb=cb.new_page();sent=[[],[]]
  for i,pg in enumerate([a,bb]):
   pg.on('pageerror',lambda e:r['errors'].append(str(e)))

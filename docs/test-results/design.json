@@ -3,10 +3,10 @@
   "total_assertions": 57,
   "assertions": [
     "Referrer policy permits genuine cross-origin origin identification",
-    "Default light system theme is respected",
-    "Sound is opt-in and creates no tones on initial load",
-    "Theme button enables dark mode",
-    "Dark mode persists after reload",
+    "Dark theme is the default even on a light operating system",
+    "Sound is enabled by default but no audio plays before interaction",
+    "Theme button enables light mode",
+    "Light mode persists after reload",
     "dark home has no horizontal overflow at 1440px",
     "dark home has a themed page background",
     "dark compare has no horizontal overflow at 1440px",
@@ -56,7 +56,7 @@
     "Zero volume creates no tones",
     "Sound off and reduced-motion preferences survive reload",
     "System reduced-motion setting is respected",
-    "Untouched profile follows the operating system dark theme",
+    "Untouched profile also opens dark on a dark operating system",
     "Both themes and account/settings dialogs have no selected WCAG axe violations",
     "No unhandled JavaScript errors during design tests"
   ],
