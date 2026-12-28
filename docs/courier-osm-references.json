@@ -1,0 +1,807 @@
+{
+  "source": "OpenStreetMap API 0.6",
+  "retrievedAt": "2026-12-28",
+  "references": [
+    {
+      "destination": "eiffel",
+      "bbox": "2.2938,48.8577,2.2952,48.859",
+      "features": [
+        {
+          "type": "node",
+          "id": "3134285383",
+          "tags": {
+            "fixme": "position estimated",
+            "level": "3",
+            "min_height": "276.13",
+            "name": "Bureau de Gustave Eiffel",
+            "name:en": "Gustave Eiffel's Office",
+            "tourism": "attraction",
+            "wheelchair": "yes"
+          }
+        },
+        {
+          "type": "node",
+          "id": "3134285384",
+          "tags": {
+            "addr:city": "Paris",
+            "addr:postcode": "75007",
+            "amenity": "post_office",
+            "atm": "yes",
+            "fixme": "position estimated",
+            "fixme:amenity": "post_office",
+            "level": "0",
+            "name": "Paris Tour Eiffel",
+            "name:en": "Paris Eiffel Tower",
+            "name:zh": "巴黎埃菲尔铁塔",
+            "note": "situation : 1 IER ETAGE TOUR EIFFEL - 6 TOUR EIFFEL ou au sol Pilier Sud ?",
+            "opening_hours": "13:30-18:00",
+            "operator": "La Poste",
+            "operator:wikidata": "Q373724",
+            "operator:wikipedia": "fr:La Poste (entreprise française)",
+            "phone:FR": "36 31",
+            "ref:FR:LaPoste": "14209A",
+            "source": "data.gouv.fr:LaPoste - 06/2015",
+            "source:note": "http://www.toureiffel.paris/fr/explorer-la-tour-eiffel/les-etages.html",
+            "stamping_machine": "yes",
+            "wheelchair": "no"
+          }
+        },
+        {
+          "type": "node",
+          "id": "3134285412",
+          "tags": {
+            "level": "1",
+            "min_height": "57.63",
+            "name": "La Tour Eiffel Boutique Officielle",
+            "opening_hours": "Mo-Su 09:00-23:00",
+            "shop": "gift",
+            "wheelchair": "yes"
+          }
+        },
+        {
+          "type": "node",
+          "id": "3422228091",
+          "tags": {
+            "addr:city": "Paris",
+            "direction": "180",
+            "historic": "memorial",
+            "image": "http://upload.wikimedia.org/wikipedia/commons/4/47/Gustave_Eiffel_Monument.jpg",
+            "inscription": "Eiffel, 1832-1923",
+            "level": "0",
+            "memorial": "bust",
+            "name": "Gustave Eiffel",
+            "name:ar": "غوستاف إيفل",
+            "name:en": "Gustave Eiffel",
+            "name:ja": "ギュスターヴ・エッフェル",
+            "name:ru": "Александр Гюстав Эйфель",
+            "name:zh": "古斯塔夫·艾菲爾",
+            "name:zh-Hans": "古斯塔夫·埃菲尔",
+            "name:zh-Hant": "古斯塔夫·艾菲爾",
+            "wikidata": "Q2928782"
+          }
+        },
+        {
+          "type": "node",
+          "id": "3422228434",
+          "tags": {
+            "board_type": "notice",
+            "description": "Notices for Visitors",
+            "direction": "224",
+            "faces": "1",
+            "information": "screen",
+            "level": "0",
+            "name": "Tour Eiffel",
+            "name:en": "Eiffel Tower",
+            "name:fr": "Tour Eiffel",
+            "name:ko": "에펠탑",
+            "name:zh": "埃菲尔铁塔",
+            "support": "roof",
+            "tourism": "information",
+            "visibility": "street"
+          }
+        },
+        {
+          "type": "node",
+          "id": "5589969421",
+          "tags": {
+            "addr:postcode": "75007",
+            "information": "office",
+            "internet_access": "wlan",
+            "name": "Tour Eiffel",
+            "name:de": "Eiffelturm",
+            "name:en": "Eiffel Tower",
+            "name:fr": "Tour Eiffel",
+            "name:ru": "Эйфелева башня",
+            "name:zh": "艾菲爾鐵塔",
+            "name:zh-Hans": "埃菲尔铁塔",
+            "name:zh-Hant": "艾菲爾鐵塔",
+            "tourism": "information"
+          }
+        },
+        {
+          "type": "node",
+          "id": "11364978550",
+          "tags": {
+            "entrance": "main",
+            "name": "Entrée Tour Eiffel 2",
+            "name:en": "Eiffel tower entrance 2"
+          }
+        },
+        {
+          "type": "node",
+          "id": "13665569102",
+          "tags": {
+            "level": "0",
+            "name": "Kiosque Tour Eiffel",
+            "opening_hours": "Mo-Su 09:30-23:00",
+            "payment:credit_cards": "yes",
+            "payment:debit_cards": "yes",
+            "shop": "gift",
+            "wheelchair": "yes"
+          }
+        },
+        {
+          "type": "way",
+          "id": "5013364",
+          "tags": {
+            "3dmr": "4",
+            "addr:city": "Paris",
+            "addr:housenumber": "5",
+            "addr:postcode": "75007",
+            "addr:street": "Avenue Anatole France",
+            "alt_name:sr": "Ајфелов торањ",
+            "alt_name:zh-Hans": "巴黎铁塔",
+            "alt_name:zh-Hant": "巴黎鐵塔",
+            "architect": "Stephen Sauvestre",
+            "building": "tower",
+            "building:colour": "#706550",
+            "building:material": "iron",
+            "building:part": "no",
+            "building:shape": "pyramidal",
+            "check_date": "2026-09-23",
+            "communication:radio": "fm",
+            "communication:television": "dvb-t",
+            "engineer": "Gustave Eiffel;Maurice Koechlin;Émile Nouguier",
+            "fee": "10-25€",
+            "height": "330",
+            "heritage": "3",
+            "heritage:operator": "mhs",
+            "historic": "monument",
+            "historic:period": "modern",
+            "image": "https://fr.wikipedia.org/wiki/Fichier:Tour_Eiffel_Wikimedia_Commons.jpg",
+            "importance": "international",
+            "landmark": "1",
+            "layer": "2",
+            "man_made": "tower",
+            "mhs:inscription_date": "1964-06-24",
+            "min_height": "0",
+            "name": "Tour Eiffel",
+            "name:af": "Eiffel-toring",
+            "name:ar": "برج إيفل",
+            "name:ast": "Torrne Eiffel",
+            "name:ba": "Эйфель башняһы",
+            "name:be": "Вежа Эйфеля",
+            "name:br": "Tour Eiffel",
+            "name:ca": "Torre Eiffel",
+            "name:cs": "Eiffelova věž",
+            "name:da": "Eiffeltårnet",
+            "name:de": "Eiffelturm",
+            "name:el": "Πύργος του Άιφελ",
+            "name:en": "Eiffel Tower",
+            "name:eo": "Eiffel-Turo",
+            "name:es": "Torre Eiffel",
+            "name:et": "Eiffeli torn",
+            "name:eu": "Eiffel dorrea",
+            "name:fa": "برج ایفل",
+            "name:fi": "Eiffel-torni",
+            "name:fr": "Tour Eiffel",
+            "name:he": "מגדל אייפל",
+            "name:hi": "एफ़िल टॉवर",
+            "name:hr": "Eiffelov toranj",
+            "name:hu": "Eiffel-torony",
+            "name:ia": "Turre Eiffel",
+            "name:id": "Menara Eiffel",
+            "name:io": "Turmo Eiffel",
+            "name:it": "Torre Eiffel",
+            "name:ja": "エッフェル塔",
+            "name:kk": "Эйфель мұнарасы",
+            "name:ko": "에펠탑",
+            "name:ku": "Barûya Eyfelê",
+            "name:la": "Turris Eiffelia",
+            "name:lb": "Eiffeltuerm",
+            "name:nl": "Eiffeltoren",
+            "name:pl": "Wieża Eiffla",
+            "name:pt": "Torre Eiffel",
+            "name:ro": "Turnul Eiffel",
+            "name:ru": "Эйфелева башня",
+            "name:sk": "Eiffelova veža",
+            "name:sl": "Eifflov stolp",
+            "name:sr": "Ајфелова кула",
+            "name:sv": "Eiffeltornet",
+            "name:ta": "ஈபெல் கோபுரம்",
+            "name:tr": "Eyfel Kulesi",
+            "name:tt": "Эйфель манарасы",
+            "name:uk": "Ейфелева вежа",
+            "name:vi": "Tháp Eiffel",
+            "name:vo": "Tüm di Eiffel",
+            "name:zh": "艾菲爾鐵塔",
+            "name:zh-Hans": "埃菲尔铁塔",
+            "name:zh-Hant": "艾菲爾鐵塔",
+            "note:building:part": "no areas of this need to be visibly rendered in 3d except those covered by the other detailed building:parts",
+            "opening_hours": "09:30-23:45; Jun 21-Sep 02: 09:00-00:45; Jul 14,Jul 15 off",
+            "operator": "Société d’Exploitation de la Tour Eiffel",
+            "panoramax": "b57848f0-a526-4bab-8cb3-ede3df7b41c3;7e69687f-3956-41f2-bd85-03af73df2b2b;7ca4fd32-0e0a-498f-826c-d106ee360948&xyz=3.20/53.64/30",
+            "ref:FR:ANFR": "548894",
+            "ref:FR:FANTOIR": "75107P320D",
+            "ref:mhs": "PA00088801",
+            "roof:height": "330",
+            "roof:shape": "pyramidal",
+            "source:building": "http://fr.wikipedia.org/wiki/Donn%C3%A9es_techniques_de_la_tour_Eiffel",
+            "source:heritage": "data.gouv.fr, Ministère de la Culture - 2016",
+            "source:name:br": "proper translation",
+            "start_date": "1889",
+            "tourism": "attraction",
+            "tourism:visitors": "7000000",
+            "tower:construction": "lattice",
+            "tower:type": "communication;observation",
+            "website": "https://www.toureiffel.paris/",
+            "wheelchair": "limited",
+            "wheelchair:description": "1. and 2. platform is accessable by elevator but not the 3. platform.",
+            "wikidata": "Q243",
+            "wikimedia_commons": "Category:Eiffel Tower",
+            "wikipedia": "fr:Tour Eiffel"
+          }
+        },
+        {
+          "type": "way",
+          "id": "308021389",
+          "tags": {
+            "building:colour": "#706550",
+            "building:material": "steel",
+            "building:part": "yes",
+            "description": "Tour Eiffel",
+            "height": "300",
+            "layer": "5",
+            "level": "3",
+            "min_height": "276.13",
+            "name": "Tour Eiffel 3e étage",
+            "note": "Tour Eiffel 3e étage",
+            "roof:colour": "#706550",
+            "roof:height": "10",
+            "roof:shape": "dome",
+            "source": "www.tour-eiffel.fr",
+            "tourism": "viewpoint",
+            "wheelchair": "limited"
+          }
+        },
+        {
+          "type": "way",
+          "id": "308145258",
+          "tags": {
+            "building:colour": "#706550",
+            "building:material": "steel",
+            "building:part": "yes",
+            "height": "64",
+            "layer": "3",
+            "level": "1",
+            "min_height": "57.63",
+            "name": "Pavillon Eiffel",
+            "name:en": "Eiffel Pavilion",
+            "name:es": "Pabellón Eiffel",
+            "name:it": "Padiglione Eiffel",
+            "note": "exposition-parcours - L’épopée tour Eiffel",
+            "roof:colour": "#706550",
+            "roof:shape": "flat",
+            "source": "http://www.toureiffel.paris/fr/explorer-la-tour-eiffel/les-etages.html",
+            "tourism": "attraction"
+          }
+        },
+        {
+          "type": "way",
+          "id": "335101038",
+          "tags": {
+            "building:levels": "1",
+            "building:part": "yes",
+            "check_date": "2026-04-10",
+            "contact:website": "http://www.tour-eiffel.biz/",
+            "height": "3",
+            "name": "Société d’Exploitation de la Tour Eiffel",
+            "office": "company"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "4114842",
+          "tags": {
+            "building:colour": "#706550",
+            "building:material": "steel",
+            "building:part": "yes",
+            "covered": "yes",
+            "height": "120",
+            "layer": "4",
+            "level": "2",
+            "min_height": "115.7",
+            "name": "Tour Eiffel 2e étage",
+            "name:ru": "Эйфелеву",
+            "roof:colour": "#706550",
+            "roof:shape": "flat",
+            "tourism": "viewpoint",
+            "type": "multipolygon"
+          }
+        }
+      ]
+    },
+    {
+      "destination": "bir-hakeim",
+      "bbox": "2.2869,48.8551,2.2884,48.8564",
+      "features": [
+        {
+          "type": "node",
+          "id": "1499642116",
+          "tags": {
+            "destination:carriages:forward": "bd de Grenelle|none|r. Nélaton|none|Tour Eiffel",
+            "destination:ref:carriages:forward": "3|none|1|none|2",
+            "destination:symbol:carriages:forward": "none|none|none|none|C;tower",
+            "exit:carriages:forward": "stairs|no|lift|no|stairs",
+            "name": "Bir-Hakeim",
+            "public_transport": "stop_position",
+            "railway": "stop",
+            "side": "right",
+            "subway": "yes"
+          }
+        },
+        {
+          "type": "node",
+          "id": "1499642117",
+          "tags": {
+            "destination:carriages:forward": "Tour Eiffel|none|r. Nélaton|none|bd de Grenelle",
+            "destination:ref:carriages:forward": "2|none|1|none|3",
+            "destination:symbol:carriages:forward": "C;tower|none|none|none|none",
+            "exit:carriages:forward": "stairs|no|lift|no|stairs",
+            "name": "Bir-Hakeim",
+            "public_transport": "stop_position",
+            "railway": "stop",
+            "side": "right",
+            "subway": "yes"
+          }
+        },
+        {
+          "type": "node",
+          "id": "4532598850",
+          "tags": {
+            "addr:floor": "0",
+            "amenity": "ferry_terminal",
+            "cargo": "passengers",
+            "check_date": "2026-10-04",
+            "ferry": "yes",
+            "harbour": "yes",
+            "harbour:operator": "Batobus",
+            "level": "0",
+            "name": "Tour-Eiffel",
+            "operator": "Batobus",
+            "port_of_entry": "no",
+            "public_transport": "station",
+            "website": "https://www.batobus.com/fr/station/tour-eiffel",
+            "wheelchair": "yes"
+          }
+        },
+        {
+          "type": "node",
+          "id": "11684342548",
+          "tags": {
+            "historic": "memorial",
+            "memorial": "plaque",
+            "name": "À Bir-Hakeim"
+          }
+        },
+        {
+          "type": "way",
+          "id": "183602168",
+          "tags": {
+            "bridge:structure": "arch",
+            "heritage": "3",
+            "heritage:operator": "mhs",
+            "layer": "1",
+            "man_made": "bridge",
+            "mhs:inscription_date": "1986-07-10",
+            "name": "Pont de Bir-Hakeim",
+            "name:zh": "比尔哈基姆桥",
+            "ref:mhs": "PA00086658",
+            "source": "cadastre-dgi-fr source : Direction Générale des Impôts - Cadastre. Mise à jour : 2012",
+            "source:heritage": "Ministère de la Culture - 06/2019",
+            "wikidata": "Q290355",
+            "wikipedia": "fr:Pont de Bir-Hakeim"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "224224",
+          "tags": {
+            "name": "Bir-Hakeim",
+            "network": "Métro de Paris",
+            "operator": "RATP",
+            "public_transport": "stop_area",
+            "type": "public_transport"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "19868006",
+          "tags": {
+            "name": "Champs de Mars - Bir-Hakeim",
+            "public_transport": "stop_area_group",
+            "type": "public_transport"
+          }
+        }
+      ]
+    },
+    {
+      "destination": "alexandre",
+      "bbox": "2.3123,48.8627,2.3141,48.865",
+      "features": [
+        {
+          "type": "node",
+          "id": "2411479930",
+          "tags": {
+            "alt_name": "Berges de Seine",
+            "entrance": "main",
+            "level": "-1",
+            "name": "Pont Alexandre III",
+            "opening_hours": "Mo-Su 06:00-22:00",
+            "railway": "train_station_entrance",
+            "source": "SNCF Transilien - Plans d'architecte et plan de communication - Prestation de saisie réalisée par Arx IT en hiver 2016",
+            "wheelchair": "no"
+          }
+        },
+        {
+          "type": "node",
+          "id": "4532598850",
+          "tags": {
+            "addr:floor": "0",
+            "amenity": "ferry_terminal",
+            "cargo": "passengers",
+            "check_date": "2026-10-04",
+            "ferry": "yes",
+            "harbour": "yes",
+            "harbour:operator": "Batobus",
+            "level": "0",
+            "name": "Tour-Eiffel",
+            "operator": "Batobus",
+            "port_of_entry": "no",
+            "public_transport": "station",
+            "website": "https://www.batobus.com/fr/station/tour-eiffel",
+            "wheelchair": "yes"
+          }
+        },
+        {
+          "type": "node",
+          "id": "4943067527",
+          "tags": {
+            "bus": "yes",
+            "name": "Pont Alexandre III",
+            "public_transport": "stop_position"
+          }
+        },
+        {
+          "type": "node",
+          "id": "5002138285",
+          "tags": {
+            "bus": "yes",
+            "name": "Pont Alexandre III",
+            "public_transport": "stop_position",
+            "source": "survey 07/2017"
+          }
+        },
+        {
+          "type": "node",
+          "id": "5164114322",
+          "tags": {
+            "name": "Pont Alexandre III",
+            "name:pt": "Ponte Alexandre III",
+            "tourism": "viewpoint",
+            "wheelchair": "yes"
+          }
+        },
+        {
+          "type": "node",
+          "id": "11112345645",
+          "tags": {
+            "artwork_type": "sculpture",
+            "image": "https://photos.app.goo.gl/2BRUXMSz6NvPYc4CA",
+            "name": "1897 PONT ALEXANDRE III 1900",
+            "tourism": "artwork"
+          }
+        },
+        {
+          "type": "way",
+          "id": "4041056",
+          "tags": {
+            "cycleway:both": "lane",
+            "enforcement:operator": "Police nationale",
+            "highway": "primary",
+            "lanes": "6",
+            "lanes:backward": "3",
+            "lanes:forward": "3",
+            "lit": "yes",
+            "maxspeed": "30",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "operator": "Ville de Paris",
+            "operator:authority": "Maire de Paris dans le respect des prescriptions prises par le préfet de police",
+            "operator:authority:related_law": "III de l'article L. 2512-14 du code général des collectivités territoriales",
+            "sidewalk:both": "separate",
+            "source:maxspeed": "FR:urban",
+            "source:operator:authority": "https://www.legifrance.gouv.fr/loda/id/LEGIARTI000035244298/#LEGIARTI000035244298",
+            "surface": "asphalt",
+            "turn:lanes:backward": "left;through|through|through;right",
+            "zone:traffic": "FR:urban"
+          }
+        },
+        {
+          "type": "way",
+          "id": "17066999",
+          "tags": {
+            "cycleway:both": "lane",
+            "highway": "primary",
+            "lanes": "6",
+            "lit": "yes",
+            "maxspeed": "30",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "operator": "Maire de Paris dans le respect des prescriptions prises par le préfet de police",
+            "operator:url": "https://www.legifrance.gouv.fr/loda/id/LEGIARTI000035244298/#LEGIARTI000035244298",
+            "sidewalk:both": "separate",
+            "surface": "sett"
+          }
+        },
+        {
+          "type": "way",
+          "id": "17067006",
+          "tags": {
+            "bridge": "yes",
+            "cycleway:both": "lane",
+            "highway": "primary",
+            "lanes": "6",
+            "layer": "1",
+            "lit": "yes",
+            "maxspeed": "30",
+            "maxweight:signed": "no",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "operator": "Maire de Paris dans le respect des prescriptions prises par le préfet de police",
+            "operator:url": "https://www.legifrance.gouv.fr/loda/id/LEGIARTI000035244298/#LEGIARTI000035244298",
+            "sidewalk:both": "separate",
+            "sidewalk:both:surface": "asphalt",
+            "surface": "asphalt"
+          }
+        },
+        {
+          "type": "way",
+          "id": "183620685",
+          "tags": {
+            "area": "yes",
+            "bridge:structure": "arch",
+            "heritage": "2",
+            "heritage:operator": "mhs",
+            "image": "https://photos.app.goo.gl/c8NdYUg4ATgHfhDb9",
+            "layer": "1",
+            "man_made": "bridge",
+            "mhs:inscription_date": "1975-04-29",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "operator": "Maire de Paris dans le respect des prescriptions prises par le préfet de police",
+            "operator:url": "https://www.legifrance.gouv.fr/loda/id/LEGIARTI000035244298/#LEGIARTI000035244298",
+            "ref:mhs": "PA00088798",
+            "source": "cadastre-dgi-fr source : Direction Générale des Impôts - Cadastre. Mise à jour : 2012",
+            "source:heritage": "Ministère de la Culture - 2026-09",
+            "wikidata": "Q390418",
+            "wikipedia": "fr:Pont Alexandre-III"
+          }
+        },
+        {
+          "type": "way",
+          "id": "203344194",
+          "tags": {
+            "check_date": "2024-10-27",
+            "leisure": "marina",
+            "name": "Port Alexandre III",
+            "seamark:harbour:category": "marina",
+            "seamark:type": "harbour",
+            "wikipedia": "fr:Port de Alexandre III"
+          }
+        },
+        {
+          "type": "way",
+          "id": "618758844",
+          "tags": {
+            "amenity": "restaurant",
+            "building": "boat",
+            "check_date": "2026-12-23",
+            "indoor_seating": "yes",
+            "name": "Bistrot Alexandre III",
+            "name:fr": "Bistrot Alexandre III",
+            "outdoor_seating": "pedestrian_zone",
+            "wheelchair": "no"
+          }
+        },
+        {
+          "type": "way",
+          "id": "1283895710",
+          "tags": {
+            "bridge": "yes",
+            "footway": "sidewalk",
+            "highway": "footway",
+            "layer": "1",
+            "lit": "yes",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "smoothness": "excellent",
+            "surface": "asphalt"
+          }
+        },
+        {
+          "type": "way",
+          "id": "1283895711",
+          "tags": {
+            "bridge": "yes",
+            "footway": "sidewalk",
+            "highway": "footway",
+            "layer": "1",
+            "lit": "yes",
+            "name": "Pont Alexandre III",
+            "surface": "asphalt"
+          }
+        },
+        {
+          "type": "way",
+          "id": "1311401467",
+          "tags": {
+            "bridge": "yes",
+            "footway": "sidewalk",
+            "highway": "footway",
+            "layer": "1",
+            "lit": "yes",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "smoothness": "excellent",
+            "surface": "asphalt"
+          }
+        },
+        {
+          "type": "way",
+          "id": "1311401471",
+          "tags": {
+            "footway": "sidewalk",
+            "highway": "footway",
+            "lit": "yes",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "smoothness": "excellent",
+            "surface": "asphalt"
+          }
+        },
+        {
+          "type": "way",
+          "id": "1311401472",
+          "tags": {
+            "footway": "sidewalk",
+            "highway": "footway",
+            "lit": "yes",
+            "name": "Pont Alexandre III",
+            "name:es": "Puente Alejandro III",
+            "name:ko": "알렉산드르 3세 다리",
+            "name:pl": "Most Aleksandra III",
+            "name:ru": "Мост Александра III",
+            "name:uk": "Міст Александра ΙΙΙ",
+            "name:zh": "亚历山大三世桥",
+            "smoothness": "excellent",
+            "surface": "asphalt"
+          }
+        },
+        {
+          "type": "way",
+          "id": "1442321604",
+          "tags": {
+            "footway": "sidewalk",
+            "highway": "footway",
+            "lit": "yes",
+            "name": "Pont Alexandre III",
+            "surface": "asphalt"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "3019053",
+          "tags": {
+            "colour": "#ffcd2c",
+            "from": "Champ de Mars - Tour Eiffel",
+            "line": "rail",
+            "name": "RER C PC - Champ de Mars - Tour Eiffel → Choisy-le-Roi",
+            "network": "RER",
+            "network:wikidata": "Q216125",
+            "network:wikipedia": "fr:Réseau express régional d'Île-de-France",
+            "operator": "SNCF Voyageurs",
+            "operator:wikidata": "Q93090957",
+            "operator:wikipedia": "fr:SNCF Voyageurs",
+            "passenger": "suburban",
+            "public_transport:version": "2",
+            "ref": "C",
+            "route": "train",
+            "service": "commuter",
+            "to": "Choisy-le-Roi",
+            "type": "route",
+            "wikidata": "Q200906"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "3019054",
+          "tags": {
+            "colour": "#ffcd2c",
+            "from": "Choisy-le-Roi",
+            "line": "rail",
+            "name": "RER C PC - Choisy-le-Roi → Champ de Mars - Tour Eiffel",
+            "network": "RER",
+            "network:wikidata": "Q216125",
+            "network:wikipedia": "fr:Réseau express régional d'Île-de-France",
+            "operator": "SNCF Voyageurs",
+            "operator:wikidata": "Q93090957",
+            "operator:wikipedia": "fr:SNCF Voyageurs",
+            "passenger": "suburban",
+            "public_transport:version": "2",
+            "ref": "C",
+            "route": "train",
+            "service": "commuter",
+            "to": "Champ de Mars - Tour Eiffel",
+            "type": "route"
+          }
+        },
+        {
+          "type": "relation",
+          "id": "11830053",
+          "tags": {
+            "name": "Pont Alexandre III",
+            "ref:FR:FANTOIR": "751070164J;751080164C",
+            "type": "associatedStreet",
+            "wikidata": "Q390418"
+          }
+        }
+      ]
+    }
+  ]
+}

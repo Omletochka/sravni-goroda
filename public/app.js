@@ -10,6 +10,7 @@ const esc = (s) =>
   );
 const S = {
   user: null,
+  courier: null,
   config: null,
   dataset: null,
   categories: [],
@@ -130,7 +131,9 @@ function header() {
     else el.removeAttribute("aria-current");
   });
   $("globalInvite").innerHTML =
-    S.route !== "online" && S.match && S.match.phase !== "finished"
+    S.courier && S.courier.phase !== "finished"
+      ? `<div class="invite-card"><b>Ваша экспедиция продолжается.</b> <a class="btn small" href="/couriers.html">Вернуться к напарнику →</a></div>`
+      : S.route !== "online" && S.match && S.match.phase !== "finished"
       ? `<div class="invite-card"><b>Ваш матч продолжается.</b> <button class="btn small" data-action="go-online">Вернуться к заданию →</button></div>`
       : S.route !== "online" && S.incoming.length
         ? `<div class="invite-card"><b>${esc(S.incoming[0].fromNick)}</b> приглашает вас в матч. <button class="btn small" data-action="go-online">Открыть приглашение →</button></div>`
@@ -209,6 +212,7 @@ function connect() {
         S.user?.outgoingRequests,
       ]);
       S.user = m.user;
+      S.courier = m.courier || null;
       S.online = m.onlineUsers;
       S.leaderboard = m.leaderboard;
       S.match = m.match;
@@ -413,7 +417,7 @@ function home() {
   ]
     .map((pair) => pair.map((name) => S.cities.find((c) => c.city === name)))
     .filter((pair) => pair.every(Boolean));
-  return `<section class="hero"><div class="hero-copy"><div class="eyebrow">Игра и сравнение городов</div><h1>Сравни города.<br>Проверь, <span class="hero-accent">что знаешь.</span></h1><p>Где больше музеев? У кого длиннее велодорожки? Выбирай города, сравнивай цифры или сыграй с другом.</p><div class="hero-actions"><a class="btn" href="#solo">Начать дуэль ${UX.icon("arrow")}</a><a class="btn secondary" href="#online">${UX.icon("users")} Играть с другом</a></div><div class="hero-stat"><span><b>${S.cities.length}</b> городов</span><span><b>${S.categories.length}</b> показателей</span><span><b>1×1</b> онлайн</span></div></div><div class="atlas-art" aria-hidden="true">${homeAtlas()}</div></section><section class="modes" aria-label="Режимы игры"><a class="mode-card mode-duel" href="#solo"><div class="mode-top"><span class="mode-icon">${UX.icon("compass")}</span><span class="mode-number">01 / ОДИН ИГРОК</span></div><h2>Дуэль</h2><p>Выбери город, в котором показатель выше. За каждый верный ответ растёт серия — ошибка её сбрасывает.</p><span class="mode-bottom">Начать дуэль ${UX.icon("arrow")}</span></a><a class="mode-card mode-online" href="#online"><div class="mode-top"><span class="mode-icon">${UX.icon("users")}</span><span class="mode-number">02 / ДВА ИГРОКА</span></div><h2>Мультиплеер</h2><p>У вас один город и один вопрос. Введите свои числа за ${S.config.roundSec} секунд. Чей ответ ближе — того и очко.</p><span class="mode-bottom">Найти соперника ${UX.icon("arrow")}</span></a><a class="mode-card mode-manual" href="#compare"><div class="mode-top"><span class="mode-icon">${UX.icon("globe")}</span><span class="mode-number">03 / БЕЗ ТАЙМЕРА</span></div><h2>Ручное сравнение городов</h2><p>Выбери любую пару и посмотри все ${S.categories.length} показателей: числа, графики и расположение на карте.</p><span class="mode-bottom">Выбрать города ${UX.icon("arrow")}</span></a></section><section class="discovery-strip"><div><span class="eyebrow">Ручное сравнение</span><h2>Например, сравни эти города</h2></div><div class="sample-pairs">${samples.map(([a, b]) => `<a href="#compare?${new URLSearchParams({ a: a.id, b: b.id })}">${esc(a.city)} <span>×</span> ${esc(b.city)} ${UX.icon("arrow")}</a>`).join("")}</div></section><section class="panel leaderboard-panel"><div class="section-title"><div><span class="eyebrow">Лучшие серии</span><h2>Рекорды в дуэли</h2></div><a class="link-btn" href="#solo">Сыграть ${UX.icon("arrow")}</a></div><div id="leaderboard"></div></section>`;
+  return `<section class="hero"><div class="hero-copy"><div class="eyebrow">Игра и сравнение городов</div><h1>Сравни города.<br>Проверь, <span class="hero-accent">что знаешь.</span></h1><p>Где больше музеев? У кого длиннее велодорожки? Выбирай города, сравнивай цифры или сыграй с другом.</p><div class="hero-actions"><a class="btn" href="#solo">Начать дуэль ${UX.icon("arrow")}</a><a class="btn secondary" href="#online">${UX.icon("users")} Играть с другом</a></div><div class="hero-stat"><span><b>${S.cities.length}</b> городов</span><span><b>${S.categories.length}</b> показателей</span><span><b>1×1</b> онлайн</span></div></div><div class="atlas-art" aria-hidden="true">${homeAtlas()}</div></section><section class="modes" aria-label="Режимы игры"><a class="mode-card mode-duel" href="#solo"><div class="mode-top"><span class="mode-icon">${UX.icon("compass")}</span><span class="mode-number">01 / ОДИН ИГРОК</span></div><h2>Дуэль</h2><p>Выбери город, в котором показатель выше. За каждый верный ответ растёт серия — ошибка её сбрасывает.</p><span class="mode-bottom">Начать дуэль ${UX.icon("arrow")}</span></a><a class="mode-card mode-online" href="#online"><div class="mode-top"><span class="mode-icon">${UX.icon("users")}</span><span class="mode-number">02 / ДВА ИГРОКА</span></div><h2>Мультиплеер</h2><p>У вас один город и один вопрос. Введите свои числа за ${S.config.roundSec} секунд. Чей ответ ближе — того и очко.</p><span class="mode-bottom">Найти соперника ${UX.icon("arrow")}</span></a><a class="mode-card mode-manual" href="#compare"><div class="mode-top"><span class="mode-icon">${UX.icon("globe")}</span><span class="mode-number">03 / БЕЗ ТАЙМЕРА</span></div><h2>Ручное сравнение городов</h2><p>Выбери любую пару и посмотри все ${S.categories.length} показателей: числа, графики и расположение на карте.</p><span class="mode-bottom">Выбрать города ${UX.icon("arrow")}</span></a></section><section class="cr-test-strip"><div><span class="eyebrow">Новый режим · открытый тест</span><h2>Два курьера</h2><p>Один читает карту, другой исследует настоящие панорамы Парижа. Найдите путь вместе.</p></div><a class="btn secondary" href="/couriers.html">В экспедицию ${UX.icon("arrow")}</a></section><section class="discovery-strip"><div><span class="eyebrow">Ручное сравнение</span><h2>Например, сравни эти города</h2></div><div class="sample-pairs">${samples.map(([a, b]) => `<a href="#compare?${new URLSearchParams({ a: a.id, b: b.id })}">${esc(a.city)} <span>×</span> ${esc(b.city)} ${UX.icon("arrow")}</a>`).join("")}</div></section><section class="panel leaderboard-panel"><div class="section-title"><div><span class="eyebrow">Лучшие серии</span><h2>Рекорды в дуэли</h2></div><a class="link-btn" href="#solo">Сыграть ${UX.icon("arrow")}</a></div><div id="leaderboard"></div></section>`;
 }
 
 function renderLeaderboard() {

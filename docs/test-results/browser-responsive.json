@@ -1,0 +1,49 @@
+{
+  "checks": [
+    {
+      "check": "mobile-landing-dark",
+      "violations": []
+    },
+    {
+      "check": "mobile-landing-light",
+      "violations": []
+    },
+    {
+      "check": "mobile-waiting-light",
+      "violations": []
+    },
+    {
+      "check": "mobile-courier-lobby-light",
+      "violations": []
+    },
+    {
+      "check": "mobile-navigator-lobby-dark",
+      "violations": []
+    },
+    {
+      "check": "mobile-courier-playing-light",
+      "violations": []
+    },
+    {
+      "check": "mobile-navigator-playing-dark",
+      "violations": []
+    },
+    {
+      "check": "HD reload handshake",
+      "ok": true
+    },
+    {
+      "check": "mobile-result-light",
+      "violations": []
+    },
+    {
+      "check": "mobile-old-home-light",
+      "violations": []
+    },
+    {
+      "check": "desktop-old-home-light",
+      "violations": []
+    }
+  ],
+  "pageErrors": []
+}

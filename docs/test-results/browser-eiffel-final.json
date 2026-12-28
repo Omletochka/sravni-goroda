@@ -1,0 +1,18 @@
+{
+  "checks": [
+    {
+      "check": "camera frames delivered to navigator",
+      "ok": true
+    },
+    {
+      "check": "navigator reconnect restores scene",
+      "ok": true
+    },
+    {
+      "check": "eiffel-short end-to-end source panorama walkthrough",
+      "steps": 18,
+      "ok": true
+    }
+  ],
+  "pageErrors": []
+}

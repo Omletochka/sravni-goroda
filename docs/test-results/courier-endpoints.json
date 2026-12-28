@@ -1,0 +1,222 @@
+{
+  "checkedAt": "2026-12-28T20:36:41.735Z",
+  "catalogVersion": 1,
+  "provider": "Panoramax",
+  "routes": [
+    {
+      "route": "eiffel-short",
+      "meters": 468,
+      "scenes": 19,
+      "stages": 1,
+      "local": "pass"
+    },
+    {
+      "route": "eiffel-medium",
+      "meters": 1117,
+      "scenes": 44,
+      "stages": 2,
+      "local": "pass"
+    },
+    {
+      "route": "eiffel-long",
+      "meters": 2204,
+      "scenes": 81,
+      "stages": 2,
+      "local": "pass"
+    },
+    {
+      "route": "bir-hakeim-short",
+      "meters": 472,
+      "scenes": 19,
+      "stages": 1,
+      "local": "pass"
+    },
+    {
+      "route": "bir-hakeim-medium",
+      "meters": 1122,
+      "scenes": 43,
+      "stages": 2,
+      "local": "pass"
+    },
+    {
+      "route": "bir-hakeim-long",
+      "meters": 2224,
+      "scenes": 84,
+      "stages": 2,
+      "local": "pass"
+    },
+    {
+      "route": "alexandre-short",
+      "meters": 475,
+      "scenes": 19,
+      "stages": 1,
+      "local": "pass"
+    },
+    {
+      "route": "alexandre-medium",
+      "meters": 1124,
+      "scenes": 43,
+      "stages": 2,
+      "local": "pass"
+    },
+    {
+      "route": "alexandre-long",
+      "meters": 2202,
+      "scenes": 83,
+      "stages": 2,
+      "local": "pass"
+    }
+  ],
+  "remoteRequested": true,
+  "scope": "starts-and-stage-endpoints",
+  "requestedPhotoCount": 18,
+  "stoppedOnRateLimit": false,
+  "photos": [
+    {
+      "id": "5bbfa5de-1f3d-402e-a9f9-caf5a2b56aa8",
+      "url": "https://panoramax.openstreetmap.fr/derivates/5b/bf/a5/de/1f3d-402e-a9f9-caf5a2b56aa8/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "45821cae-cc59-418a-aa67-74d24c102f2e",
+      "url": "https://panoramax.openstreetmap.fr/derivates/45/82/1c/ae/cc59-418a-aa67-74d24c102f2e/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "004bd0df-3223-4b1e-b79b-87357cb924c6",
+      "url": "https://panoramax.openstreetmap.fr/derivates/00/4b/d0/df/3223-4b1e-b79b-87357cb924c6/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "4f39acb3-9435-40ae-adb6-836209de5e98",
+      "url": "https://panoramax.openstreetmap.fr/derivates/4f/39/ac/b3/9435-40ae-adb6-836209de5e98/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "1b316c35-10cb-479c-837d-a79428369109",
+      "url": "https://panoramax.openstreetmap.fr/derivates/1b/31/6c/35/10cb-479c-837d-a79428369109/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "a1f2deb7-9ccb-4d01-9750-bc8557b7200f",
+      "url": "https://panoramax.openstreetmap.fr/derivates/a1/f2/de/b7/9ccb-4d01-9750-bc8557b7200f/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "4fc3fc03-a461-4d99-b920-c61340b001e1",
+      "url": "https://panoramax.openstreetmap.fr/derivates/4f/c3/fc/03/a461-4d99-b920-c61340b001e1/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "01c5791e-8aad-41b5-93d6-538c4ee773c8",
+      "url": "https://panoramax.openstreetmap.fr/derivates/01/c5/79/1e/8aad-41b5-93d6-538c4ee773c8/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "c3aca69c-8624-4ea2-aa15-4ed8214f06df",
+      "url": "https://panoramax.openstreetmap.fr/derivates/c3/ac/a6/9c/8624-4ea2-aa15-4ed8214f06df/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "cc8ffe98-ff4a-44c3-bd26-a61eb0898a8f",
+      "url": "https://panoramax.openstreetmap.fr/derivates/cc/8f/fe/98/ff4a-44c3-bd26-a61eb0898a8f/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "5af53492-7649-452d-b866-85f4f08120c9",
+      "url": "https://panoramax.openstreetmap.fr/derivates/5a/f5/34/92/7649-452d-b866-85f4f08120c9/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "abb7aba7-9be2-4d21-8ca3-fb502d40714b",
+      "url": "https://panoramax.openstreetmap.fr/derivates/ab/b7/ab/a7/9be2-4d21-8ca3-fb502d40714b/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "024d20b2-6eb4-4b69-80c1-a9a6c93a5a2a",
+      "url": "https://panoramax.openstreetmap.fr/derivates/02/4d/20/b2/6eb4-4b69-80c1-a9a6c93a5a2a/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "5864ca09-1bf0-4ba1-845d-d3aac360d6d8",
+      "url": "https://panoramax.openstreetmap.fr/derivates/58/64/ca/09/1bf0-4ba1-845d-d3aac360d6d8/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "ba0d4b5d-7552-4d7e-bbc7-479572d6bce2",
+      "url": "https://panoramax.openstreetmap.fr/derivates/ba/0d/4b/5d/7552-4d7e-bbc7-479572d6bce2/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "da80c6b4-474f-4185-822e-19ddfc8e7f16",
+      "url": "https://panoramax.openstreetmap.fr/derivates/da/80/c6/b4/474f-4185-822e-19ddfc8e7f16/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "c7eb114f-8c1a-43c0-84ec-e8de9cee04fd",
+      "url": "https://panoramax.openstreetmap.fr/derivates/c7/eb/11/4f/8c1a-43c0-84ec-e8de9cee04fd/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    },
+    {
+      "id": "98dda25a-1e47-4f6f-ab23-c996e9337e2a",
+      "url": "https://panoramax.openstreetmap.fr/derivates/98/dd/a2/5a/1e47-4f6f-ab23-c996e9337e2a/sd.jpg",
+      "ok": true,
+      "status": 200,
+      "type": "image/jpeg",
+      "cors": "*"
+    }
+  ],
+  "passed": true,
+  "limitations": "Availability and graph validation are not a full manual visual review of every panorama. On HTTP 429 stop and wait; do not bypass provider limits."
+}

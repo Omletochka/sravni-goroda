@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-28",
+  "provider": "Panoramax",
+  "initialBulkCheck": {
+    "checked": 218,
+    "success": 113,
+    "rateLimited": 105,
+    "note": "Do not treat rate limiting as missing images. Bulk check was too frequent; replacement checker uses sequential requests and stops on 429."
+  },
+  "subsequentEndpointCheck": "courier-endpoints.json",
+  "visualCoverage": "3 short routes + Eiffel medium completed with 2 browser accounts; remaining routes graph/state-machine checked only."
+}
