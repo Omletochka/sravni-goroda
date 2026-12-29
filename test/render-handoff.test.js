@@ -59,7 +59,7 @@ test('Render handoff PostgreSQL: old/new overlap, single writer, late primary sa
   const winner=await Promise.race([a.ready.then(()=>a),b.ready.then(()=>b)]),other=winner===a?b:a;
   assert.equal(await lockCount(),1);assert.equal(other.phase,'waiting_for_database');
   assert.equal((await req(base(other),'/healthz')).status,503);
-  assert.equal((await req(base(winner),'/healthz')).body.version,'3.4.0-test.2');
+  assert.equal((await req(base(winner),'/healthz')).body.version,'3.5.0');
   assert.equal((await req(base(winner),'/readyz')).status,200);
   assert.equal((await req(base(winner),'/livez')).body.ready,true);
   assert.equal((await req(base(winner),'/api/me',undefined,late.cookie)).body.user.id,late.body.user.id);

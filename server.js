@@ -12,6 +12,8 @@ const { openStore } = require("./lib/store");
 const G = require("./lib/game");
 const Rooms = require("./lib/rooms");
 const C = require("./lib/couriers");
+const W = require("./lib/world-games");
+const Chat = require("./lib/room-chat");
 const own = (map, key) =>
   typeof key === "string" && Object.hasOwn(map, key) ? map[key] : null;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
@@ -49,10 +51,11 @@ async function createApplication(options = {}) {
     );
   state.rooms ??= {};
   C.init(state);
+  W.init(state);
   const courierLoaded = new Map(), courierCameras = new Map();
   const loadedKey = (r, uid) => r.code + ":" + uid;
-  const isCourierLoaded = (r, uid) => courierLoaded.get(loadedKey(r, uid)) === r.revision;
-  const courierView = (r, uid) => C.view(state, r, uid, online, isCourierLoaded, r && courierCameras.get(r.code)?.revision === r.revision ? courierCameras.get(r.code) : null);
+  const isCourierLoaded = (r, uid) => uid === r.botId || courierLoaded.get(loadedKey(r, uid)) === r.revision;
+  const courierView = (r, uid) => C.view(state, r, uid, online, isCourierLoaded, r && courierCameras.get(r.code)?.revision === r.revision ? courierCameras.get(r.code) : r ? C.botCamera(r) : null);
   for (const m of Object.values(state.matches))
     m.settings ??= G.settingsFor(m, config);
   const queue = new Map(),
@@ -69,7 +72,7 @@ async function createApplication(options = {}) {
     Object.values(state.matches).find(
       (m) => m.phase !== "finished" && m.players.includes(uid),
     );
-  const busy = (uid) => !!active(uid) || !!C.active(state, uid);
+  const busy = (uid) => !!active(uid) || !!C.active(state, uid) || !!W.active(state, uid);
   const current = (uid) =>
     active(uid) ||
     Object.values(state.matches)
@@ -159,6 +162,7 @@ async function createApplication(options = {}) {
     return {
       type: "state",
       courier: courierView(C.current(state, uid), uid),
+      world: W.view(state, W.current(state, uid), uid, online),
       user: profile(uid),
       onlineUsers: Object.values(state.users)
         .filter((u) => online(u.id))
@@ -281,6 +285,14 @@ async function createApplication(options = {}) {
       crossOriginResourcePolicy: { policy: "same-origin" },
     }),
   );
+  app.use('/providers.html', helmet.contentSecurityPolicy({directives:{
+    defaultSrc:["'self'"],
+    scriptSrc:["'self'", "'unsafe-eval'", 'blob:', 'https://api-maps.yandex.ru','https://*.maps.yandex.net','https://yastatic.net','https://maps.googleapis.com','https://maps.gstatic.com'],
+    styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],
+    imgSrc:["'self'",'data:','blob:','https://*.yandex.ru','https://*.yandex.net','https://*.yandex.com','https://*.googleapis.com','https://*.gstatic.com','https://*.google.com','https://*.googleusercontent.com'],
+    connectSrc:["'self'",'https://*.yandex.ru','https://*.yandex.net','https://*.yandex.com','https://*.googleapis.com','https://*.gstatic.com','https://*.google.com','https://*.googleusercontent.com'],
+    fontSrc:["'self'",'data:','https://fonts.gstatic.com'],workerSrc:["'self'",'blob:'],frameSrc:['https://*.google.com'],frameAncestors:isProd?["'self'"]:['*'],upgradeInsecureRequests:null
+  }}));
   app.use(
     "/api",
     rateLimit({
@@ -374,13 +386,13 @@ async function createApplication(options = {}) {
   app.get(["/healthz", "/readyz", "/livez"], (req, res) =>
     res.status(healthy && !shuttingDown ? 200 : 503).json({
       ok: healthy && !shuttingDown,
-      version: "3.4.0-test.2",
+      version: "3.5.0",
       storage: store.kind,
     }),
   );
   app.get("/api/config", (req, res) =>
     res.json({
-      version: "3.4.0-test.2",
+      version: "3.5.0",
       roundSec: config.roundMs / 1000,
       targetScore: config.targetScore,
       maxRounds: config.maxRounds,
@@ -403,10 +415,14 @@ async function createApplication(options = {}) {
     }),
   );
   const couriersEnabled = process.env.COURIERS_ENABLED !== "false";
+  app.get('/api/world/catalog', (req,res)=>res.json({countries:W.countries,modes:W.MODES,seaLinks:W.catalog.seaLinks,sources:W.catalog.sources}));
+  app.get('/api/world/rooms', (req,res)=>res.json({rooms:Object.values(state.worldRooms).filter(r=>r.phase==='lobby'&&r.expiresAt>now()&&online(r.owner)).map(W.summary).slice(0,100)}));
+  app.get('/api/world/history', requireUser, (req,res)=>res.json({rows:state.users[req.auth.uid]?.worldHistory||[]}));
+  app.get('/api/providers', (req,res)=>res.json({yandex:{configured:!!process.env.YANDEX_MAPS_API_KEY,key:process.env.YANDEX_MAPS_API_KEY||'',status:'experimental-unverified'},google:{configured:!!process.env.GOOGLE_MAPS_API_KEY,key:process.env.GOOGLE_MAPS_API_KEY||'',status:'experimental-unverified'}}));
   app.get("/api/courier/catalog", (req, res) => res.json({
     enabled: couriersEnabled, experimental: true, version: C.catalog.version,
     provider: "Panoramax", captureDate: C.catalog.captureDate,
-    levels: C.LEVELS, signals: C.SIGNALS,
+    levels: C.LEVELS, signals: C.SIGNALS, replies: C.REPLIES,
     routes: C.catalog.routes.map(C.publicRoute),
   }));
   app.get("/api/courier/rooms/:code", (req, res) => {
@@ -677,7 +693,7 @@ async function createApplication(options = {}) {
   server.headersTimeout = 10000;
   const wss = new WebSocketServer({
     noServer: true,
-    maxPayload: 4096,
+    maxPayload: 16384,
     perMessageDeflate: false,
   });
   server.on("upgrade", (req, socket, head) => {
@@ -731,12 +747,30 @@ async function createApplication(options = {}) {
   function command(uid, msg) {
     if (!msg || typeof msg !== "object" || typeof msg.type !== "string")
       G.fail("Некорректное сообщение.");
+    if(msg.type.startsWith('world_')){
+      if(msg.type==='world_create'){
+        if(busy(uid)||ownerRoom(uid))W.fail('Сначала завершите текущую игру.');
+        queue.delete(uid);removeInvites(uid);const r=W.create(state,uid,msg,now());return {ok:true,roomCode:r.code};
+      }
+      if(msg.type==='world_join'){
+        if(busy(uid)||ownerRoom(uid))W.fail('Сначала завершите текущую игру.');const r=own(state.worldRooms,msg.code);if(!r)W.fail('Комната не найдена.',404);W.join(state,r,uid,now());queue.delete(uid);removeInvites(uid);return {ok:true,roomCode:r.code};
+      }
+      const r=W.get(state,msg.code,uid);
+      if(msg.type==='world_ready')W.ready(r,uid,now());
+      else if(msg.type==='world_start')W.start(state,r,uid,now(),online);
+      else if(msg.type==='world_claim'){if(now()>=r.deadline)W.fail('Время вышло.');return W.claim(state,r,uid,msg,now());}
+      else if(msg.type==='world_plan')W.plan(r,uid,msg.country,now());
+      else if(msg.type==='world_chat')return Chat.add(r,uid,msg.text,now());
+      else if(msg.type==='world_leave')W.leave(state,r,uid,now());
+      else if(msg.type==='world_dismiss'){if(r.phase!=='finished')W.fail('Игра ещё продолжается.');if(!r.dismissed.includes(uid))r.dismissed.push(uid);}
+      else W.fail('Неизвестная команда.',400);return {ok:true};
+    }
     if (typeof msg.type === "string" && msg.type.startsWith("courier_")) {
-      if (msg.type === "courier_create") {
+      if (msg.type === "courier_create" || msg.type === "courier_practice") {
         if (!couriersEnabled) C.fail("Тестовый режим временно выключен.", 503);
         if (busy(uid) || ownerRoom(uid)) C.fail("Сначала завершите матч или закройте текущую комнату.");
         queue.delete(uid); removeInvites(uid);
-        const r = C.create(state, uid, msg, now());
+        const r = msg.type === "courier_practice" ? C.practice(state, uid, msg, now()) : C.create(state, uid, msg, now());
         return {ok: true, roomCode: r.code};
       }
       if (msg.type === "courier_join") {
@@ -750,15 +784,18 @@ async function createApplication(options = {}) {
         return {ok: true, roomCode: r.code};
       }
       const r = C.get(state, msg.code, uid);
-      if (msg.type === "courier_role") C.role(r, uid, msg.role, now());
+      if (msg.type === "courier_role") {C.role(r, uid, msg.role, now());if(r.botId)r.ready=[r.botId];}
       else if (msg.type === "courier_ready") {
         if (!isCourierLoaded(r, uid)) C.fail("Сначала дождитесь загрузки панорамы.");
-        C.ready(r, uid, now(), online);
+        C.ready(r, uid, now(), id => id === r.botId || online(id));
       } else if (msg.type === "courier_move" || msg.type === "courier_confirm") {
-        if (!r.players.every(id => isCourierLoaded(r, id))) C.fail("Дождитесь загрузки панорамы у обоих игроков.");
-        if (msg.type === "courier_move") C.move(r, uid, msg, now(), online);
-        else C.confirm(state, r, uid, msg, now(), online);
-      } else if (msg.type === "courier_signal") C.signal(r, uid, msg.signal, now());
+        if (!r.players.filter(id=>r.roles[id]==='courier').every(id => isCourierLoaded(r, id))) C.fail("Дождитесь загрузки панорамы у Курьера.");
+        if (msg.type === "courier_move") C.move(r, uid, msg, now(), id => id === r.botId || online(id));
+        else C.confirm(state, r, uid, msg, now(), id => id === r.botId || online(id));
+        C.hint(r, now());
+      } else if(msg.type==='courier_chat'){const answer=Chat.add(r,uid,msg.text,now());C.hint(r,now());return answer;}
+      else if(msg.type==='courier_bot'){if(!isCourierLoaded(r,uid))C.fail('Дождитесь загрузки сцены.');C.botAction(state,r,uid,msg.action,now(),online);}
+      else if (msg.type === "courier_signal") C.signal(r, uid, msg.signal, now());
       else if (msg.type === "courier_leave") {
         C.end(state, r, "leave", now());
         if (!r.dismissed.includes(uid)) r.dismissed.push(uid);
@@ -941,6 +978,22 @@ async function createApplication(options = {}) {
           send(ws, { type: "ack", requestId: reqId, ok: true });
           return;
         }
+        if(msg?.type==='courier_voice'){
+          await chain;const r=C.get(state,msg.code,ws.uid);
+          if(r.botId||r.players.length!==2||r.phase==='finished')C.fail('Голос доступен только в комнате двух людей.',403);
+          if(!['ready','stop','offer','answer','ice'].includes(msg.kind))C.fail('Некорректный сигнал.',400);
+          if(['offer','answer'].includes(msg.kind)&&(typeof msg.data!=='string'||msg.data.length>12000))C.fail('Некорректный SDP.',400);
+          if(msg.kind==='ice'&&(typeof msg.data!=='object'||!msg.data||JSON.stringify(msg.data).length>2000))C.fail('Некорректный ICE.',400);
+          ws.voiceCode??=null;
+          if(msg.kind==='ready')ws.voiceCode=r.code;
+          else if(msg.kind==='stop')ws.voiceCode=null;
+          else if(ws.voiceCode!==r.code)C.fail('Сначала включите микрофон.',403);
+          for(const peer of sockets)if(peer.uid!==ws.uid&&r.players.includes(peer.uid)){
+            if(['ready','stop'].includes(msg.kind)||peer.voiceCode===r.code)send(peer,{type:'courier_voice',code:r.code,from:ws.uid,kind:msg.kind,data:msg.data});
+            if(msg.kind==='ready'&&peer.voiceCode===r.code)send(ws,{type:'courier_voice',code:r.code,from:peer.uid,kind:'ready'});
+          }
+          send(ws,{type:'ack',requestId:reqId,ok:true});return;
+        }
         if (msg?.type === "courier_loaded" || msg?.type === "courier_unloaded" || msg?.type === "courier_camera") {
           await chain;
           const r = C.get(state, msg.code, ws.uid);
@@ -987,6 +1040,7 @@ async function createApplication(options = {}) {
           queue.delete(ws.uid);
           removeInvites(ws.uid);
           const cr = C.current(state, ws.uid);
+          if(cr)for(const peer of sockets)if(peer.uid!==ws.uid&&cr.players.includes(peer.uid))send(peer,{type:"courier_voice",code:cr.code,from:ws.uid,kind:"stop"});
           if (cr) courierLoaded.delete(loadedKey(cr, ws.uid));
           const m = active(ws.uid);
           if (m) m.offline[ws.uid] = now() + config.reconnectMs;
@@ -999,7 +1053,8 @@ async function createApplication(options = {}) {
     let needed =
       t - lastGC > 3600000 ||
       Object.values(state.rooms).some((r) => r.expires <= t) ||
-      Object.values(state.courierRooms).some(r => C.expired(r, t));
+      Object.values(state.courierRooms).some(r => C.expired(r, t)) ||
+      Object.values(state.worldRooms).some(r => W.needsTick(r,t));
     if (
       [...queue.values()].some((x) => x <= t) ||
       [...invites.values()].some((i) => i.expires <= t)
@@ -1018,6 +1073,7 @@ async function createApplication(options = {}) {
     if (!needed) return;
     await tx(() => {
       C.tick(state, t);
+      W.tick(state,t,online);
       for (const code of courierCameras.keys()) if (!state.courierRooms[code] || state.courierRooms[code].phase === "finished") courierCameras.delete(code);
       for (const key of courierLoaded.keys()) if (!state.courierRooms[key.split(":")[0]]) courierLoaded.delete(key);
       for (const [code, r] of Object.entries(state.rooms))
@@ -1125,7 +1181,7 @@ if (require.main === module) {
       service = await createApplication();
       if (closing) { await service.close(); return; }
       const addr = await service.listen();
-      console.log(`Сравни города v3.4.0-test.2: port ${addr.port}, storage ${service.storage}`);
+      console.log(`Сравни города v3.5.0: port ${addr.port}, storage ${service.storage}`);
     }
   })().catch(async (e) => {
     if (closing) return;

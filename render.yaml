@@ -1,13 +1,14 @@
-# Free demo. Local SQLite is EPHEMERAL on Render Free.
+# Reference for the EXISTING service. Do not create another service/Blueprint to update.
+# Local SQLite is EPHEMERAL on Render Free; preserve the existing DATABASE_URL.
 # For durable accounts add DATABASE_URL in the dashboard, using a DIRECT PostgreSQL connection.
 services:
   - type: web
-    name: sravni-goroda
+    name: sravni-goroda-2
     runtime: node
     plan: free
     buildCommand: npm ci --omit=dev
     startCommand: node server.js
-    healthCheckPath: /healthz
+    healthCheckPath: /livez
     autoDeployTrigger: "off"
     envVars:
       - key: NODE_VERSION
