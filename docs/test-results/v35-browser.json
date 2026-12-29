@@ -1,0 +1,44 @@
+{
+  "checks": [
+    "World: create/join/ready/start and SVG target handler capture server-checked country",
+    "World chat: two-party receipt, text not executable HTML",
+    "Borders: both players ready, private plan, shared timed move",
+    "Provider no-key path: explicit message, no external SDK requested",
+    "Courier: real WebGL source load, two-human start, role-specific phrase buttons",
+    "Voice: two explicit clicks, fake-device WebRTC connected on local test network (not NAT proof)",
+    "Voice: button stops microphone and peer connection",
+    "Courier: UI edge movement and reload preserve room and position"
+  ],
+  "errors": [],
+  "accessibility": [
+    {
+      "page": "capture-active",
+      "violations": []
+    },
+    {
+      "page": "borders-active-mobile",
+      "violations": []
+    },
+    {
+      "page": "courier-active",
+      "violations": []
+    },
+    {
+      "page": "navigator-active",
+      "violations": []
+    },
+    {
+      "page": "/world.html",
+      "violations": []
+    },
+    {
+      "page": "/providers.html",
+      "violations": []
+    },
+    {
+      "page": "/couriers.html",
+      "violations": []
+    }
+  ],
+  "passed": true
+}

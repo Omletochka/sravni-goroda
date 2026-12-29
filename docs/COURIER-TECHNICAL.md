@@ -1,3 +1,5 @@
+> Историческая архитектура 3.4. Изменения чата, голоса, ботов, локальных кадров и барьера загрузки в 3.5 — [TECHNICAL-3.5.md](TECHNICAL-3.5.md).
+
 # Courier test: architecture and catalogue contract
 
 Version: 3.4.0-test.1. This is a limited Panoramax implementation; a Google integration is not included.

@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "source": "fresh full ZIP extraction",
+  "install": "npm ci --omit=dev",
+  "packages": 137,
+  "auditVulnerabilities": 0,
+  "node": "v24.24.0",
+  "healthVersion": "3.5.0",
+  "storage": "sqlite",
+  "localAssetsSha256": "218/218 passed validate-world",
+  "pagesServed": true,
+  "freshRegistration": true,
+  "websocketPracticeNavigator": true,
+  "botCamera": true,
+  "worldCreate": true
+}
