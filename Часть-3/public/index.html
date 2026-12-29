@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101521" />
+    <meta
+      name="description"
+      content="Дуэль городов, мультиплеер и ручное сравнение. 255 городов и 16 показателей OpenStreetMap."
+    />
+    <title>Сравни города — дуэль, мультиплеер и сравнение</title>
+    <script src="/theme-init.js"></script>
+    <link rel="icon" href="/logo.png" />
+    <link
+      rel="preload"
+      href="/fonts/manrope-variable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/styles.css" /><link rel="stylesheet" href="/couriers.css" />
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <script src="/vendor/leaflet/leaflet.js" defer></script>
+    <script src="/ux.js" defer></script>
+    <script src="/questions.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">К содержимому</a>
+    <header class="header">
+      <div class="header-inner">
+        <a class="brand" href="#home" aria-label="Сравни города — главная"
+          ><span class="logo-wrap"
+            ><img src="/logo.png" alt="" width="72" height="72" /></span
+          ><span
+            >сравни города<small>Дуэль, мультиплеер и сравнение</small></span
+          ></a
+        >
+        <nav aria-label="Режимы">
+          <a href="#solo" data-nav="solo">Дуэль</a
+          ><a href="#online" data-nav="online"
+            >Мультиплеер <span class="nav-dot" aria-hidden="true"></span></a
+          ><a href="#compare" data-nav="compare">Ручное сравнение</a>
+        <a href="/couriers.html">Два курьера</a><a href="/world.html">Мир</a></nav>
+        <div class="header-right">
+          <span id="connection" class="connection" role="status"
+            >Подключение…</span
+          >
+          <div class="utility-controls">
+            <button
+              class="icon-btn"
+              id="themeBtn"
+              type="button"
+              aria-label="Включить светлую тему"
+              aria-pressed="false"
+            ></button
+            ><button
+              class="icon-btn"
+              id="soundBtn"
+              type="button"
+              aria-label="Выключить звук"
+              aria-pressed="false"
+            ></button
+            ><button
+              class="icon-btn"
+              id="preferencesBtn"
+              type="button"
+              aria-label="Настройки оформления и звука"
+              title="Настройки"
+            ></button>
+          </div>
+          <button class="account-btn" id="accountBtn" type="button">
+            Войти ↗
+          </button>
+        </div>
+      </div>
+    </header>
+    <div id="globalInvite" class="global-invite" aria-live="polite"></div>
+    <main id="main" tabindex="-1">
+      <div class="loading"><span class="spinner"></span> Открываем города…</div>
+    </main>
+    <footer>
+      <div class="footer-inner">
+        <a href="#home" class="footer-brand"
+          ><img src="/logo.png" width="38" height="38" alt="" />сравни города
+          <span class="tag">3.5</span></a
+        ><span class="data-attribution"
+          >Данные:
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >© OpenStreetMap contributors</a
+          ></span
+        ><button class="link-btn" id="aboutBtn" type="button">
+          О данных и правилах ↗
+        </button>
+      </div>
+    </footer>
+    <dialog id="modal" aria-labelledby="modalTitle">
+      <div class="modal-top">
+        <h2 id="modalTitle">Аккаунт</h2>
+        <button
+          class="icon-btn"
+          id="modalClose"
+          aria-label="Закрыть окно"
+          type="button"
+        >
+          ✕
+        </button>
+      </div>
+      <div id="modalBody"></div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <noscript
+      ><p>
+        Для игры нужен JavaScript. Включите его в настройках браузера.
+      </p></noscript
+    >
+  </body>
+</html>
