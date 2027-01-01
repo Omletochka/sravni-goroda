@@ -285,14 +285,7 @@ async function createApplication(options = {}) {
       crossOriginResourcePolicy: { policy: "same-origin" },
     }),
   );
-  app.use('/providers.html', helmet.contentSecurityPolicy({directives:{
-    defaultSrc:["'self'"],
-    scriptSrc:["'self'", "'unsafe-eval'", 'blob:', 'https://api-maps.yandex.ru','https://*.maps.yandex.net','https://yastatic.net','https://maps.googleapis.com','https://maps.gstatic.com'],
-    styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],
-    imgSrc:["'self'",'data:','blob:','https://*.yandex.ru','https://*.yandex.net','https://*.yandex.com','https://*.googleapis.com','https://*.gstatic.com','https://*.google.com','https://*.googleusercontent.com'],
-    connectSrc:["'self'",'https://*.yandex.ru','https://*.yandex.net','https://*.yandex.com','https://*.googleapis.com','https://*.gstatic.com','https://*.google.com','https://*.googleusercontent.com'],
-    fontSrc:["'self'",'data:','https://fonts.gstatic.com'],workerSrc:["'self'",'blob:'],frameSrc:['https://*.google.com'],frameAncestors:isProd?["'self'"]:['*'],upgradeInsecureRequests:null
-  }}));
+  app.get(['/providers.html','/providers.js','/providers.css','/api/providers'],(req,res)=>res.status(410).type('text/plain').send('Экспериментальный экран отключён. Вернитесь в раздел Мультиплеер.'));
   app.use(
     "/api",
     rateLimit({
@@ -386,13 +379,13 @@ async function createApplication(options = {}) {
   app.get(["/healthz", "/readyz", "/livez"], (req, res) =>
     res.status(healthy && !shuttingDown ? 200 : 503).json({
       ok: healthy && !shuttingDown,
-      version: "3.5.0",
+      version: "3.6.0",
       storage: store.kind,
     }),
   );
   app.get("/api/config", (req, res) =>
     res.json({
-      version: "3.5.0",
+      version: "3.6.0",
       roundSec: config.roundMs / 1000,
       targetScore: config.targetScore,
       maxRounds: config.maxRounds,
@@ -415,14 +408,16 @@ async function createApplication(options = {}) {
     }),
   );
   const couriersEnabled = process.env.COURIERS_ENABLED !== "false";
-  app.get('/api/world/catalog', (req,res)=>res.json({countries:W.countries,modes:W.MODES,seaLinks:W.catalog.seaLinks,sources:W.catalog.sources}));
-  app.get('/api/world/rooms', (req,res)=>res.json({rooms:Object.values(state.worldRooms).filter(r=>r.phase==='lobby'&&r.expiresAt>now()&&online(r.owner)).map(W.summary).slice(0,100)}));
+  const localSceneIds=new Set(Object.keys(C.catalog.nodes).filter(id=>require('node:fs').existsSync(require('node:path').join(__dirname,'public/courier-scenes',id+'.jpg'))));
+
+  app.get('/api/world/catalog', (req,res)=>res.json({countries:W.countries,modes:W.MODES,seaLinks:W.catalog.seaLinks,sources:W.catalog.sources,botLevels:Object.fromEntries(Object.entries(W.BOT_LEVELS).map(([id,v])=>[id,v.label]))}));
+  app.get('/api/world/rooms', (req,res)=>res.json({rooms:Object.values(state.worldRooms).filter(r=>!r.practice&&r.phase==='lobby'&&r.expiresAt>now()&&online(r.owner)).map(W.summary).slice(0,100)}));
   app.get('/api/world/history', requireUser, (req,res)=>res.json({rows:state.users[req.auth.uid]?.worldHistory||[]}));
-  app.get('/api/providers', (req,res)=>res.json({yandex:{configured:!!process.env.YANDEX_MAPS_API_KEY,key:process.env.YANDEX_MAPS_API_KEY||'',status:'experimental-unverified'},google:{configured:!!process.env.GOOGLE_MAPS_API_KEY,key:process.env.GOOGLE_MAPS_API_KEY||'',status:'experimental-unverified'}}));
+
   app.get("/api/courier/catalog", (req, res) => res.json({
-    enabled: couriersEnabled, experimental: true, version: C.catalog.version,
+    localAssets:{present:localSceneIds.size,total:Object.keys(C.catalog.nodes).length}, enabled: couriersEnabled, experimental: true, version: C.catalog.version,
     provider: "Panoramax", captureDate: C.catalog.captureDate,
-    levels: C.LEVELS, signals: C.SIGNALS, replies: C.REPLIES,
+    botLevels: W.BOT_LEVELS, levels: C.LEVELS, signals: C.SIGNALS, replies: C.REPLIES,
     routes: C.catalog.routes.map(C.publicRoute),
   }));
   app.get("/api/courier/rooms/:code", (req, res) => {
@@ -748,9 +743,9 @@ async function createApplication(options = {}) {
     if (!msg || typeof msg !== "object" || typeof msg.type !== "string")
       G.fail("Некорректное сообщение.");
     if(msg.type.startsWith('world_')){
-      if(msg.type==='world_create'){
+      if(msg.type==='world_create'||msg.type==='world_practice'){
         if(busy(uid)||ownerRoom(uid))W.fail('Сначала завершите текущую игру.');
-        queue.delete(uid);removeInvites(uid);const r=W.create(state,uid,msg,now());return {ok:true,roomCode:r.code};
+        queue.delete(uid);removeInvites(uid);const r=msg.type==='world_practice'?W.practice(state,uid,msg,now(),online):W.create(state,uid,msg,now());return {ok:true,roomCode:r.code};
       }
       if(msg.type==='world_join'){
         if(busy(uid)||ownerRoom(uid))W.fail('Сначала завершите текущую игру.');const r=own(state.worldRooms,msg.code);if(!r)W.fail('Комната не найдена.',404);W.join(state,r,uid,now());queue.delete(uid);removeInvites(uid);return {ok:true,roomCode:r.code};
@@ -769,8 +764,10 @@ async function createApplication(options = {}) {
       if (msg.type === "courier_create" || msg.type === "courier_practice") {
         if (!couriersEnabled) C.fail("Тестовый режим временно выключен.", 503);
         if (busy(uid) || ownerRoom(uid)) C.fail("Сначала завершите матч или закройте текущую комнату.");
-        queue.delete(uid); removeInvites(uid);
-        const r = msg.type === "courier_practice" ? C.practice(state, uid, msg, now()) : C.create(state, uid, msg, now());
+        const pendingState={...state,courierRooms:{...state.courierRooms}};
+        const r = msg.type === "courier_practice" ? C.practice(pendingState, uid, msg, now()) : C.create(pendingState, uid, msg, now());
+        if(!C.routeById(r.routeId).path.every(id=>localSceneIds.has(id)))C.fail('Не все кадры маршрута загружены на сайт. Нужны файлы в public/courier-scenes (не внутри папки Часть). Данные аккаунта не потеряны.',503);
+        state.courierRooms[r.code]=r; queue.delete(uid); removeInvites(uid);
         return {ok: true, roomCode: r.code};
       }
       if (msg.type === "courier_join") {
@@ -1181,7 +1178,7 @@ if (require.main === module) {
       service = await createApplication();
       if (closing) { await service.close(); return; }
       const addr = await service.listen();
-      console.log(`Сравни города v3.5.0: port ${addr.port}, storage ${service.storage}`);
+      console.log(`Сравни города v3.6.0: port ${addr.port}, storage ${service.storage}`);
     }
   })().catch(async (e) => {
     if (closing) return;
