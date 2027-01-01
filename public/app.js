@@ -127,16 +127,16 @@ function header() {
         ? "Соединяем…"
         : "Восстановление связи";
   document.querySelectorAll("[data-nav]").forEach((el) => {
-    el.classList.toggle("active", el.dataset.nav === S.route);
-    if (el.dataset.nav === S.route) el.setAttribute("aria-current", "page");
+    el.classList.toggle("active", el.dataset.nav === (S.route === "numbers" ? "online" : S.route));
+    if (el.dataset.nav === (S.route === "numbers" ? "online" : S.route)) el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
   });
   $("globalInvite").innerHTML =
     S.world && S.world.phase !== "finished" ? `<div class="invite-card"><b>Ваша партия на карте мира продолжается.</b> <a class="btn small" href="/world.html">Вернуться →</a></div>` : S.courier && S.courier.phase !== "finished"
       ? `<div class="invite-card"><b>Ваша экспедиция продолжается.</b> <a class="btn small" href="/couriers.html">Вернуться к напарнику →</a></div>`
-      : S.route !== "online" && S.match && S.match.phase !== "finished"
+      : !["online", "numbers"].includes(S.route) && S.match && S.match.phase !== "finished"
       ? `<div class="invite-card"><b>Ваш матч продолжается.</b> <button class="btn small" data-action="go-online">Вернуться к заданию →</button></div>`
-      : S.route !== "online" && S.incoming.length
+      : !["online", "numbers"].includes(S.route) && S.incoming.length
         ? `<div class="invite-card"><b>${esc(S.incoming[0].fromNick)}</b> приглашает вас в матч. <button class="btn small" data-action="go-online">Открыть приглашение →</button></div>`
         : "";
 }
@@ -224,7 +224,7 @@ function connect() {
         S.match.phase !== "finished" &&
         roomCode()
       )
-        history.replaceState(null, "", location.pathname + "#online");
+        history.replaceState(null, "", location.pathname + "#numbers");
       S.queued = m.queued;
       S.queueUntil = m.queueUntil;
       S.incoming = m.incomingInvites;
@@ -232,14 +232,14 @@ function connect() {
       UX.sync(S.match, S.user.id, S.uxRestore);
       UX.invites(S.incoming, S.uxRestore);
       S.uxRestore = false;
-      if (S.match && S.bot) {
+      if (S.match && S.match.phase !== "finished" && S.bot) {
         S.bot = null;
         toast("Начался онлайн-матч. Тренировка остановлена.");
       }
       const newRound = S.match ? S.match.id + ":" + S.match.round : null;
       if (newRound && newRound !== oldRound) S.draft = {};
       header();
-      if (S.route === "online" && onlineSignature() !== S.lastOnlineSignature)
+      if (["online", "numbers"].includes(S.route) && onlineSignature() !== S.lastOnlineSignature)
         render();
       if (S.route === "home") renderLeaderboard();
       if (
@@ -273,7 +273,7 @@ function connect() {
     }
     S.pending.clear();
     header();
-    if (S.route === "online") render();
+    if (["online", "numbers"].includes(S.route)) render();
     if (e.code === 4001) {
       try {
         S.user = (await api("/api/me")).user;
@@ -332,7 +332,7 @@ function sendSync() {
   if (S.ws?.readyState === 1) send("sync").catch(() => {});
 }
 function pageHead(title, sub, tag = "") {
-  return `<a class="breadcrumb" href="#home">← Все режимы</a><div class="page-heading"><div><h1>${title}</h1><p>${sub}</p></div>${tag ? `<span class="tag">${tag}</span>` : ""}</div>`;
+  return `<a class="breadcrumb" href="${S.route==="numbers"?"#online":"#home"}">${S.route==="numbers"?"← Мультиплеер":"← Главная"}</a><div class="page-heading"><div><h1>${title}</h1><p>${sub}</p></div>${tag ? `<span class="tag">${tag}</span>` : ""}</div>`;
 }
 function dataNotice() {
   return "";
@@ -349,6 +349,8 @@ function onlineSignature() {
     S.incoming,
     S.outgoing,
     S.user,
+    S.courier,
+    S.world,
   ]);
 }
 function render() {
@@ -368,7 +370,7 @@ function render() {
   const previousRoute = S.route;
   const route = location.hash.slice(1).split("?")[0] || "home";
   document.body.dataset.route = route;
-  S.route = ["home", "compare", "solo", "online"].includes(route)
+  S.route = ["home", "compare", "solo", "online", "numbers"].includes(route)
     ? route
     : "home";
   $("main").innerHTML =
@@ -378,12 +380,12 @@ function render() {
         ? compare()
         : S.route === "solo"
           ? solo()
-          : online();
+          : S.route === "online" ? multiplayer() : online();
   $("main").classList.toggle(
     "route-enter",
     previousRoute !== S.route && !UX.reduced(),
   );
-  if (S.route === "online") S.lastOnlineSignature = onlineSignature();
+  if (["online", "numbers"].includes(S.route)) S.lastOnlineSignature = onlineSignature();
   header();
   if (S.route === "home") renderLeaderboard();
   if (S.route === "compare" && S.compareTab === "map" && S.compare)
@@ -395,7 +397,7 @@ function render() {
     } catch {}
   }
   if (
-    S.route === "online" &&
+    ["online", "numbers"].includes(S.route) &&
     roomCode() &&
     S.previewCode !== roomCode() &&
     !S.room &&
@@ -419,7 +421,7 @@ function home() {
   ]
     .map((pair) => pair.map((name) => S.cities.find((c) => c.city === name)))
     .filter((pair) => pair.every(Boolean));
-  return `<section class="hero"><div class="hero-copy"><div class="eyebrow">Игра и сравнение городов</div><h1>Сравни города.<br>Проверь, <span class="hero-accent">что знаешь.</span></h1><p>Где больше музеев? У кого длиннее велодорожки? Выбирай города, сравнивай цифры или сыграй с другом.</p><div class="hero-actions"><a class="btn" href="#solo">Начать дуэль ${UX.icon("arrow")}</a><a class="btn secondary" href="#online">${UX.icon("users")} Играть с другом</a></div><div class="hero-stat"><span><b>${S.cities.length}</b> городов</span><span><b>${S.categories.length}</b> показателей</span><span><b>1×1</b> онлайн</span></div></div><div class="atlas-art" aria-hidden="true">${homeAtlas()}</div></section><section class="modes" aria-label="Режимы игры"><a class="mode-card mode-duel" href="#solo"><div class="mode-top"><span class="mode-icon">${UX.icon("compass")}</span><span class="mode-number">01 / ОДИН ИГРОК</span></div><h2>Дуэль</h2><p>Выбери город, в котором показатель выше. За каждый верный ответ растёт серия — ошибка её сбрасывает.</p><span class="mode-bottom">Начать дуэль ${UX.icon("arrow")}</span></a><a class="mode-card mode-online" href="#online"><div class="mode-top"><span class="mode-icon">${UX.icon("users")}</span><span class="mode-number">02 / ДВА ИГРОКА</span></div><h2>Мультиплеер</h2><p>У вас один город и один вопрос. Введите свои числа за ${S.config.roundSec} секунд. Чей ответ ближе — того и очко.</p><span class="mode-bottom">Найти соперника ${UX.icon("arrow")}</span></a><a class="mode-card mode-manual" href="#compare"><div class="mode-top"><span class="mode-icon">${UX.icon("globe")}</span><span class="mode-number">03 / БЕЗ ТАЙМЕРА</span></div><h2>Ручное сравнение городов</h2><p>Выбери любую пару и посмотри все ${S.categories.length} показателей: числа, графики и расположение на карте.</p><span class="mode-bottom">Выбрать города ${UX.icon("arrow")}</span></a></section><section class="cr-test-strip"><div><span class="eyebrow">Новый режим · открытый тест</span><h2>Два курьера</h2><p>Один читает карту, другой исследует настоящие панорамы Парижа. Найдите путь вместе.</p></div><a class="btn secondary" href="/couriers.html">В экспедицию ${UX.icon("arrow")}</a></section><section class="cr-test-strip"><div><span class="eyebrow">Ещё два режима · 3.5</span><h2>Весь мир — игровое поле</h2><p>«Захват мира» для 2–8 игроков и «Граница за границей» для 2–6. Узнавайте страны, стройте пути и играйте с друзьями.</p></div><a class="btn secondary" href="/world.html">Открыть атлас ${UX.icon("globe")}</a></section><section class="discovery-strip"><div><span class="eyebrow">Ручное сравнение</span><h2>Например, сравни эти города</h2></div><div class="sample-pairs">${samples.map(([a, b]) => `<a href="#compare?${new URLSearchParams({ a: a.id, b: b.id })}">${esc(a.city)} <span>×</span> ${esc(b.city)} ${UX.icon("arrow")}</a>`).join("")}</div></section><section class="panel leaderboard-panel"><div class="section-title"><div><span class="eyebrow">Лучшие серии</span><h2>Рекорды в дуэли</h2></div><a class="link-btn" href="#solo">Сыграть ${UX.icon("arrow")}</a></div><div id="leaderboard"></div></section>`;
+  return `<section class="hero"><div class="hero-copy"><div class="eyebrow">Игра и сравнение городов</div><h1>Сравни города.<br>Проверь, <span class="hero-accent">что знаешь.</span></h1><p>Где больше музеев? У кого длиннее велодорожки? Выбирай города, сравнивай цифры или сыграй с другом.</p><div class="hero-actions"><a class="btn" href="#solo">Начать битву ${UX.icon("arrow")}</a><a class="btn secondary" href="#online">${UX.icon("users")} Выбрать мультиплеер</a></div><div class="hero-stat"><span><b>${S.cities.length}</b> городов</span><span><b>${S.categories.length}</b> показателей</span><span><b>4</b> режима мультиплеера</span></div></div><div class="atlas-art" aria-hidden="true">${homeAtlas()}</div></section><section class="modes" aria-label="Режимы игры"><a class="mode-card mode-duel" href="#solo"><div class="mode-top"><span class="mode-icon">${UX.icon("compass")}</span><span class="mode-number">01 / ОДИН ИГРОК</span></div><h2>Битва городов</h2><p>Выбери город, в котором показатель выше. За каждый верный ответ растёт серия — ошибка её сбрасывает.</p><span class="mode-bottom">Начать битву ${UX.icon("arrow")}</span></a><a class="mode-card mode-online" href="#online"><div class="mode-top"><span class="mode-icon">${UX.icon("users")}</span><span class="mode-number">02 / С ДРУЗЬЯМИ ИЛИ БОТОМ</span></div><h2>Мультиплеер</h2><p>Несколько разных игр в одном месте: угадывайте числа, захватывайте страны, прокладывайте путь через границы или станьте Курьером. Во всех режимах можно играть с ботом.</p><span class="mode-bottom">Выбрать режим ${UX.icon("arrow")}</span></a><a class="mode-card mode-manual" href="#compare"><div class="mode-top"><span class="mode-icon">${UX.icon("globe")}</span><span class="mode-number">03 / БЕЗ ТАЙМЕРА</span></div><h2>Ручное сравнение городов</h2><p>Выбери любую пару и посмотри все ${S.categories.length} показателей: числа, графики и расположение на карте.</p><span class="mode-bottom">Выбрать города ${UX.icon("arrow")}</span></a></section><section class="discovery-strip"><div><span class="eyebrow">Ручное сравнение</span><h2>Например, сравни эти города</h2></div><div class="sample-pairs">${samples.map(([a, b]) => `<a href="#compare?${new URLSearchParams({ a: a.id, b: b.id })}">${esc(a.city)} <span>×</span> ${esc(b.city)} ${UX.icon("arrow")}</a>`).join("")}</div></section><section class="panel leaderboard-panel"><div class="section-title"><div><span class="eyebrow">Лучшие серии</span><h2>Рекорды в «Битве городов»</h2></div><a class="link-btn" href="#solo">Сыграть ${UX.icon("arrow")}</a></div><div id="leaderboard"></div></section>`;
 }
 
 function renderLeaderboard() {
@@ -427,7 +429,7 @@ function renderLeaderboard() {
   if (!el) return;
   el.innerHTML = S.leaderboard.length
     ? `<table class="leaderboard"><thead><tr><th scope="col">Место</th><th scope="col">Игрок</th><th scope="col">Серия</th></tr></thead><tbody>${S.leaderboard.map((u, i) => `<tr><td>${i + 1}</td><td>${esc(u.nickname)}</td><td>🔥 ${u.bestDuelStreak}</td></tr>`).join("")}</tbody></table>`
-    : `<div class="empty">Первый рекорд ещё впереди.<br>Войдите и соберите серию в режиме «Дуэль».</div>`;
+    : `<div class="empty">Первый рекорд ещё впереди.<br>Войдите и соберите серию в режиме «Битва городов».</div>`;
 }
 function lookup(text) {
   return S.cities.find(
@@ -697,7 +699,7 @@ async function loadSolo(skip = false) {
 }
 function solo() {
   const q = S.solo;
-  return `${pageHead("Дуэль", "Два города и один вопрос. Выбери правильный город и набери серию без ошибок.", "Один игрок")}<div class="game-shell">${duelStats()}${!S.user ? `<div class="notice">Без входа можно играть, но рекорд не сохранится в общем рейтинге. <button class="link-btn" data-action="account">Войти</button></div>` : ""}${!q ? `<div class="panel empty">В каждой паре выбери город с большим значением.<div class="duel-actions"><button class="btn duel-next" data-action="solo-next">Начать дуэль ${UX.icon("arrow")}</button></div></div>` : `<div class="question-card duel-question spaced"><div class="eyebrow">${categoryIcon(q.category)} ${esc(q.category.label)}</div><h2 class="question-prompt">${esc(CityQuestions.forCategory(q.category.key).duel)}</h2></div><div class="solo-pair">${q.pair.map((c, i) => `${i ? '<div class="vs">VS</div>' : ""}<button class="solo-city ${q.result?.winner === i ? "winner" : ""}" data-action="solo-answer" data-choice="${i}" ${q.answered ? "disabled" : ""}><span>${esc(c.city)}</span><small>${esc(c.country)}</small>${q.result ? `<strong>${metric(q.result.values[i], q.category)}</strong>` : ""}</button>`).join("")}</div>${q.result ? `<div class="solo-feedback" role="status">${q.result.correct ? "Верно!" : "Не угадал. Начнём новую серию?"} Серия: <b>${q.streak}</b>.</div><div class="duel-actions"><button class="btn duel-next" id="duelNext" data-action="solo-next">Следующая пара ${UX.icon("arrow")}</button><button class="link-btn" data-action="solo-compare">Сравнить эту пару подробнее</button></div>` : ""}`}</div>`;
+  return `${pageHead("Битва городов", "Два города и один вопрос. Выбери правильный город и набери серию без ошибок.", "Один игрок")}<div class="game-shell">${duelStats()}${!S.user ? `<div class="notice">Без входа можно играть, но рекорд не сохранится в общем рейтинге. <button class="link-btn" data-action="account">Войти</button></div>` : ""}${!q ? `<div class="panel empty">В каждой паре выбери город с большим значением.<div class="duel-actions"><button class="btn duel-next" data-action="solo-next">Начать битву ${UX.icon("arrow")}</button></div></div>` : `<div class="question-card duel-question spaced"><div class="eyebrow">${categoryIcon(q.category)} ${esc(q.category.label)}</div><h2 class="question-prompt">${esc(CityQuestions.forCategory(q.category.key).duel)}</h2></div><div class="solo-pair">${q.pair.map((c, i) => `${i ? '<div class="vs">VS</div>' : ""}<button class="solo-city ${q.result?.winner === i ? "winner" : ""}" data-action="solo-answer" data-choice="${i}" ${q.answered ? "disabled" : ""}><span>${esc(c.city)}</span><small>${esc(c.country)}</small>${q.result ? `<strong>${metric(q.result.values[i], q.category)}</strong>` : ""}</button>`).join("")}</div>${q.result ? `<div class="solo-feedback" role="status">${q.result.correct ? "Верно!" : "Не угадал. Начнём новую серию?"} Серия: <b>${q.streak}</b>.</div><div class="duel-actions"><button class="btn duel-next" id="duelNext" data-action="solo-next">Следующая пара ${UX.icon("arrow")}</button><button class="link-btn" data-action="solo-compare">Сравнить эту пару подробнее</button></div>` : ""}`}</div>`;
 }
 
 async function soloAnswer(choice) {
@@ -749,7 +751,7 @@ function roomLink(code) {
   return (
     location.origin +
     location.pathname +
-    "#online?" +
+    "#numbers?" +
     new URLSearchParams({ room: code })
   );
 }
@@ -791,7 +793,7 @@ async function loadRoomPreview(force = false) {
   } finally {
     if (roomCode() === code) {
       S.previewLoading = false;
-      if (S.route === "online") render();
+      if (["online", "numbers"].includes(S.route)) render();
     }
   }
 }
@@ -874,6 +876,16 @@ function duelStats() {
   return `<section class="duel-scoreboard" aria-label="Серия побед и рекорд"><div class="duel-current"><span>Побед подряд</span><strong id="duelStreak" aria-live="polite">${streak}</strong><small>${streak ? "Продолжай серию" : "Каждый верный ответ — ещё одна победа"}</small></div><div class="duel-best"><span>${UX.icon("trophy")} Личный рекорд</span><strong id="duelBest">${best}</strong><small>${S.solo?.newRecord ? "Новый рекорд!" : S.user ? "Сохранён в аккаунте" : "В этом браузере"}</small></div></section>`;
 }
 
+function multiplayer() {
+  if(roomCode())return online();
+  const cards=[
+    {icon:'metric',title:'Угадай число',tag:'Соревнование · 1×1',text:'В одном городе — один вопрос. Чей ответ ближе к настоящему числу, тот получает очко.',friends:'#numbers',bot:null},
+    {icon:'compass',title:'Курьер',tag:'Кооператив · 2 роли',text:'Курьер идёт по настоящим панорамам улиц, Навигатор объясняет дорогу. С ботом можно попробовать обе роли.',friends:'/couriers.html?with=friend',bot:'/couriers.html?with=bot'},
+    {icon:'globe',title:'Захват мира',tag:'Соревнование · 2–8 игроков',text:'Найдите нужные страны на карте раньше соперника. Захватывайте территории и собирайте бонусы за соседство.',friends:'/world.html?mode=capture',bot:'/world.html?mode=capture&play=bot'},
+    {icon:'map',title:'Граница за границей',tag:'Гонка маршрутов · 2–6 игроков',text:'Доберитесь до финиша через контрольную страну. Выбирайте соседнюю страну на каждом общем такте.',friends:'/world.html?mode=borders',bot:'/world.html?mode=borders&play=bot'}
+  ];
+  return `${pageHead('Мультиплеер','Выберите игру, затем — с кем играть. Во всех четырёх режимах есть бот: искать напарника необязательно.','4 режима · друзья и боты')}${S.incoming.length?'<div class="invite-card">Вас пригласили в «Угадай число». <a class="btn small" href="#numbers">Открыть приглашение →</a></div>':''}<div class="mp-grid">${cards.map((c,i)=>`<article class="panel mp-card"><div class="mp-card-top"><span class="mode-icon">${UX.icon(c.icon)}</span><span class="tag">${c.tag}</span></div><h2>${c.title}</h2><p>${c.text}</p><div class="mp-actions"><a class="btn secondary" href="${c.friends}">С игроками ${UX.icon('users')}</a>${c.bot?`<a class="btn" href="${c.bot}">С ботом ${UX.icon('arrow')}</a>`:'<button class="btn" data-action="bot-start">С ботом →</button>'}</div></article>`).join('')}</div><p class="mp-note">Игра с ботом — тренировка, не онлайн-рейтинг. «Угадай число» можно попробовать без входа; для остальных режимов войдите в свой аккаунт, чтобы сохранять партии.</p>${S.match&&S.match.phase!=='finished'?'<a class="btn" href="#numbers">Вернуться в текущий матч →</a>':''}${S.bot?'<a class="btn secondary" href="#numbers">Продолжить числовую тренировку →</a>':''}`;
+}
 function online() {
   const code = roomCode();
   if (S.bot && !code && !S.room) return game(S.bot, true);
@@ -882,7 +894,7 @@ function online() {
   if (S.room || code) return roomLanding();
   if (S.bot) return game(S.bot, true);
   const others = S.online.filter((u) => u.id !== S.user?.id);
-  return `${pageHead("Мультиплеер", "Угадайте показатель одного и того же города за " + S.config.roundSec + " секунд. Кто ближе — получает очко. Матч до " + S.config.targetScore + " очков; максимум " + (S.config.maxRounds || 30) + " раундов, затем итог по счёту (при равенстве — ничья).", "Настоящий онлайн · 1×1")}${roomCallout()}${!S.user ? `<div class="panel"><h2>Встретимся в лобби?</h2><p class="muted">Создайте аккаунт или войдите. Друг открывает тот же адрес сайта на своём устройстве — после этого можно отправить приглашение.</p><div class="actions"><button class="btn" data-action="account">Войти / Регистрация →</button><button class="btn secondary" data-action="bot-start">Сначала попробовать с ботом</button></div></div>` : `${S.net !== "connected" ? `<div class="notice warn" role="status">Соединение с игровым сервером восстанавливается. Поиск и приглашения будут доступны после подключения. <button class="link-btn" data-action="reconnect">Повторить сейчас</button></div>` : ""}<div class="lobby-grid"><section class="panel"><span class="mode-icon">${UX.icon("users")}</span><h2 class="spaced">Новый соперник</h2><p class="small-text muted">Подберём другого игрока, который тоже начал поиск. Другой вкладкой того же аккаунта играть против себя нельзя.</p>${S.queued ? `<div class="searching" role="status"><div class="matchmaking-orbit" aria-hidden="true"><i>A</i><span></span><i>B</i></div><p><b>Ищем соперника…</b><br>Осталось <span data-until="${S.queueUntil}"></span> сек.</p><button class="btn secondary" data-action="queue-cancel">Отменить поиск</button></div>` : `<button class="btn full" data-action="queue-join" ${S.net !== "connected" ? "disabled" : ""}>Найти игрока →</button>`}<button class="link-btn spaced" data-action="bot-start">Тренировка с компьютером · без рейтинга</button></section><section class="panel"><div class="section-title" style="margin-top:0"><h2>Игроки онлайн</h2><span class="tag">${others.length}</span></div><div class="players">${others.length ? others.map((u) => person(u)).join("") : `<div class="empty">Пока здесь только вы.<br>Отправьте другу адрес сайта и попросите войти в аккаунт.</div>`}</div><button class="link-btn spaced" data-action="friends">Мои друзья ↗</button></section></div>${S.incoming.map((i) => `<div class="invite-card"><p><b>${esc(i.fromNick)}</b> приглашает вас в матч. Приглашение истечёт через <span data-until="${i.expires}"></span> сек.</p><div class="actions"><button class="btn small" data-action="invite-accept" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Принять</button><button class="btn secondary small" data-action="invite-decline" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Отклонить</button></div></div>`).join("")}${S.outgoing.map((i) => `<div class="notice"><b>${esc(i.toNick)}</b> получил приглашение. Ждём ответа… <button class="link-btn" data-action="invite-cancel" data-id="${i.id}">Отменить</button></div>`).join("")}`}${dataNotice()}`;
+  return `${pageHead("Угадай число", "Угадайте показатель одного и того же города за " + S.config.roundSec + " секунд. Кто ближе — получает очко. Матч до " + S.config.targetScore + " очков; максимум " + (S.config.maxRounds || 30) + " раундов, затем итог по счёту (при равенстве — ничья).", "Настоящий онлайн · 1×1")}${roomCallout()}${!S.user ? `<div class="panel"><h2>Встретимся в лобби?</h2><p class="muted">Создайте аккаунт или войдите. Друг открывает тот же адрес сайта на своём устройстве — после этого можно отправить приглашение.</p><div class="actions"><button class="btn" data-action="account">Войти / Регистрация →</button><button class="btn secondary" data-action="bot-start">Сначала попробовать с ботом</button></div></div>` : `${S.net !== "connected" ? `<div class="notice warn" role="status">Соединение с игровым сервером восстанавливается. Поиск и приглашения будут доступны после подключения. <button class="link-btn" data-action="reconnect">Повторить сейчас</button></div>` : ""}<div class="lobby-grid"><section class="panel"><span class="mode-icon">${UX.icon("users")}</span><h2 class="spaced">Новый соперник</h2><p class="small-text muted">Подберём другого игрока, который тоже начал поиск. Другой вкладкой того же аккаунта играть против себя нельзя.</p>${S.queued ? `<div class="searching" role="status"><div class="matchmaking-orbit" aria-hidden="true"><i>A</i><span></span><i>B</i></div><p><b>Ищем соперника…</b><br>Осталось <span data-until="${S.queueUntil}"></span> сек.</p><button class="btn secondary" data-action="queue-cancel">Отменить поиск</button></div>` : `<button class="btn full" data-action="queue-join" ${S.net !== "connected" ? "disabled" : ""}>Найти игрока →</button>`}<button class="link-btn spaced" data-action="bot-start">Тренировка с компьютером · без рейтинга</button></section><section class="panel"><div class="section-title" style="margin-top:0"><h2>Игроки онлайн</h2><span class="tag">${others.length}</span></div><div class="players">${others.length ? others.map((u) => person(u)).join("") : `<div class="empty">Пока здесь только вы.<br>Отправьте другу адрес сайта и попросите войти в аккаунт.</div>`}</div><button class="link-btn spaced" data-action="friends">Мои друзья ↗</button></section></div>${S.incoming.map((i) => `<div class="invite-card"><p><b>${esc(i.fromNick)}</b> приглашает вас в матч. Приглашение истечёт через <span data-until="${i.expires}"></span> сек.</p><div class="actions"><button class="btn small" data-action="invite-accept" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Принять</button><button class="btn secondary small" data-action="invite-decline" data-id="${i.id}" ${S.net !== "connected" ? "disabled" : ""}>Отклонить</button></div></div>`).join("")}${S.outgoing.map((i) => `<div class="notice"><b>${esc(i.toNick)}</b> получил приглашение. Ждём ответа… <button class="link-btn" data-action="invite-cancel" data-id="${i.id}">Отменить</button></div>`).join("")}`}${dataNotice()}`;
 }
 function game(m, isBot) {
   const myId = isBot ? "me" : S.user?.id,
@@ -897,7 +909,7 @@ function game(m, isBot) {
     Math.round(m.question.max / 3 / m.question.step) * m.question.step;
   let offline = m.offline?.[opp.id];
   const disconnected = !isBot && S.net !== "connected";
-  return `${pageHead(isBot ? "Тренировка с компьютером" : "Мультиплеер", isBot ? "Компьютер генерирует свой ответ. Это отдельная локальная тренировка, не PvP." : "Угадай число точнее соперника. На каждый вопрос — " + (m.roundSec || S.config.roundSec) + " секунд.", isBot ? "БОТ · без рейтинга" : "Раунд " + m.round)}<div class="game-shell">${!isBot && m.source === "room" ? `<section class="match-rules" aria-label="Правила комнаты"><span class="tag">Комната по ссылке</span>${rulesMarkup(m.settings)}</section>` : ""}${disconnected ? `<div class="notice warn">Связь прервана. Отправка недоступна, матч восстановится после подключения. Действует время на возвращение.</div>` : ""}${offline ? `<div class="notice warn" role="status">${esc(opp.nickname)} потерял соединение. На возвращение осталось <span data-until="${offline}"></span> сек.</div>` : ""}<div class="scoreboard"><div class="score-person"><span class="score-avatar" aria-hidden="true">${esc(me.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>ВЫ · ${esc(me.nickname)}</span><strong id="myScore">${m.scores[myId] || 0}</strong></div><div class="score-center"><small>До ${m.targetScore} очков · раунд ${m.round}</small><div id="gameTimer" class="timer" data-phase="${m.phase}" data-start="${m.startAt}" data-deadline="${m.deadline}"></div><div class="timer-track" aria-hidden="true"><span id="timerProgress"></span></div></div><div class="score-person opponent"><span class="score-avatar" aria-hidden="true">${esc(opp.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>${esc(opp.nickname)}${isBot ? " · БОТ" : ""}</span><strong id="oppScore">${m.scores[opp.id] || 0}</strong></div></div><div class="question-card pvp-question"><div class="eyebrow">${categoryIcon(cat)} ${esc(cat.label)}</div><h2 class="question-city" id="gameCity">${esc(m.question.city.city)}</h2><p class="question-country">${esc(m.question.city.country)}</p><h3 class="question-prompt" id="gameQuestion">${esc(CityQuestions.forCategory(cat.key).multi)}</h3><div class="question-unit" id="gameUnit">${esc(CityQuestions.forCategory(cat.key).hint)}</div></div>${m.phase === "round" ? (m.myAnswer !== null ? `<div class="wait-box" role="status">✓ Ваш ответ <b>${metric(m.myAnswer, cat)}</b> принят.<br>${m.opponentSubmitted ? "Считаем результат…" : "Ждём ответ соперника или окончание времени."}</div>` : `<div class="panel"><form id="answerForm" class="answer-box"><label class="small-text muted" for="answerInput">${esc(CityQuestions.forCategory(cat.key).answerLabel)} · от 0 до ${fmt(m.question.max, cat)} ${cat.unit}</label><div class="number-entry"><input id="answerInput" aria-describedby="gameQuestion gameUnit" type="number" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" required inputmode="${cat.decimals ? "decimal" : "numeric"}" ${disconnected ? "disabled" : ""}><span>${cat.unit}</span></div><label class="sr-only" for="answerSlider">Выбрать ответ ползунком</label><input id="answerSlider" type="range" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" ${disconnected ? "disabled" : ""}><div class="range-ends"><span>0 ${cat.unit}</span><span>${fmt(m.question.max, cat)} ${cat.unit}</span></div><button id="answerSubmit" class="btn" type="submit" ${disconnected ? "disabled" : ""}>Подтвердить ответ →</button><p class="small-text muted spaced">Один ответ за раунд. После подтверждения изменить его нельзя.</p><div id="answerError" class="error" role="alert"></div></form></div>`) : roundResult(m, myId, opp, isBot)}<div class="game-foot"><span>${isBot ? "Локальная тренировка" : "Синхронизация с сервером"} · ${m.roundSec || S.config.roundSec} секунд на раунд</span>${m.phase !== "finished" ? `<button class="link-btn" data-action="leave-match">Выйти из матча</button>` : ""}</div>${dataNotice()}</div>`;
+  return `${pageHead(isBot ? "Угадай число · с ботом" : "Угадай число", isBot ? "Компьютер генерирует свой ответ. Это отдельная локальная тренировка, не PvP." : "Угадай число точнее соперника. На каждый вопрос — " + (m.roundSec || S.config.roundSec) + " секунд.", isBot ? "БОТ · без рейтинга" : "Раунд " + m.round)}<div class="game-shell">${!isBot && m.source === "room" ? `<section class="match-rules" aria-label="Правила комнаты"><span class="tag">Комната по ссылке</span>${rulesMarkup(m.settings)}</section>` : ""}${disconnected ? `<div class="notice warn">Связь прервана. Отправка недоступна, матч восстановится после подключения. Действует время на возвращение.</div>` : ""}${offline ? `<div class="notice warn" role="status">${esc(opp.nickname)} потерял соединение. На возвращение осталось <span data-until="${offline}"></span> сек.</div>` : ""}<div class="scoreboard"><div class="score-person"><span class="score-avatar" aria-hidden="true">${esc(me.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>ВЫ · ${esc(me.nickname)}</span><strong id="myScore">${m.scores[myId] || 0}</strong></div><div class="score-center"><small>До ${m.targetScore} очков · раунд ${m.round}</small><div id="gameTimer" class="timer" data-phase="${m.phase}" data-start="${m.startAt}" data-deadline="${m.deadline}"></div><div class="timer-track" aria-hidden="true"><span id="timerProgress"></span></div></div><div class="score-person opponent"><span class="score-avatar" aria-hidden="true">${esc(opp.nickname.slice(0, 1).toLocaleUpperCase())}</span><span>${esc(opp.nickname)}${isBot ? " · БОТ" : ""}</span><strong id="oppScore">${m.scores[opp.id] || 0}</strong></div></div><div class="question-card pvp-question"><div class="eyebrow">${categoryIcon(cat)} ${esc(cat.label)}</div><h2 class="question-city" id="gameCity">${esc(m.question.city.city)}</h2><p class="question-country">${esc(m.question.city.country)}</p><h3 class="question-prompt" id="gameQuestion">${esc(CityQuestions.forCategory(cat.key).multi)}</h3><div class="question-unit" id="gameUnit">${esc(CityQuestions.forCategory(cat.key).hint)}</div></div>${m.phase === "round" ? (m.myAnswer !== null ? `<div class="wait-box" role="status">✓ Ваш ответ <b>${metric(m.myAnswer, cat)}</b> принят.<br>${m.opponentSubmitted ? "Считаем результат…" : "Ждём ответ соперника или окончание времени."}</div>` : `<div class="panel"><form id="answerForm" class="answer-box"><label class="small-text muted" for="answerInput">${esc(CityQuestions.forCategory(cat.key).answerLabel)} · от 0 до ${fmt(m.question.max, cat)} ${cat.unit}</label><div class="number-entry"><input id="answerInput" aria-describedby="gameQuestion gameUnit" type="number" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" required inputmode="${cat.decimals ? "decimal" : "numeric"}" ${disconnected ? "disabled" : ""}><span>${cat.unit}</span></div><label class="sr-only" for="answerSlider">Выбрать ответ ползунком</label><input id="answerSlider" type="range" min="0" max="${m.question.max}" step="${m.question.step}" value="${Number(draft.toFixed(1))}" ${disconnected ? "disabled" : ""}><div class="range-ends"><span>0 ${cat.unit}</span><span>${fmt(m.question.max, cat)} ${cat.unit}</span></div><button id="answerSubmit" class="btn" type="submit" ${disconnected ? "disabled" : ""}>Подтвердить ответ →</button><p class="small-text muted spaced">Один ответ за раунд. После подтверждения изменить его нельзя.</p><div id="answerError" class="error" role="alert"></div></form></div>`) : roundResult(m, myId, opp, isBot)}<div class="game-foot"><span>${isBot ? "Локальная тренировка" : "Синхронизация с сервером"} · ${m.roundSec || S.config.roundSec} секунд на раунд</span>${m.phase !== "finished" ? `<button class="link-btn" data-action="leave-match">Выйти из матча</button>` : ""}</div>${dataNotice()}</div>`;
 }
 function roundResult(m, myId, opp, isBot) {
   const r = m.result,
@@ -1002,6 +1014,7 @@ function botRound() {
 async function botStart() {
   if (S.match && S.match.phase !== "finished")
     throw new Error("Сначала завершите онлайн-матч.");
+  if(S.room || S.courier && S.courier.phase!=="finished" || S.world && S.world.phase!=="finished")throw new Error("Сначала завершите текущую комнату или игру. Ссылка возврата — над меню.");
   if (S.queued) await send("queue_cancel");
   for (const i of S.outgoing) await send("invite_cancel", { inviteId: i.id });
   S.bot = {
@@ -1012,10 +1025,10 @@ async function botStart() {
     ],
     scores: { me: 0, bot: 0 },
     round: 0,
-    targetScore: S.config.targetScore,
+    targetScore: 5,
     offline: {},
   };
-  if (S.route !== "online") location.hash = "online";
+  if (S.route !== "numbers") location.hash = "numbers";
   botRound();
 }
 function botFinish() {
@@ -1228,7 +1241,7 @@ async function submitForm(form) {
       });
       S.bot = null;
       $("modal").close();
-      location.hash = "online";
+      location.hash = "numbers";
       render();
       toast("Комната готова. Отправь ссылку другу.");
     } else if (form.id === "profileForm") {
@@ -1319,7 +1332,7 @@ async function action(name, el) {
     return;
   }
   if (name === "go-online") {
-    location.hash = "online";
+    location.hash = "numbers";
     return;
   }
   if (name === "auth-login-tab") {
@@ -1359,7 +1372,7 @@ async function action(name, el) {
   if (name === "room-back") {
     S.previewCode = "";
     S.preview = null;
-    location.hash = "online";
+    location.hash = "numbers";
     render();
     return;
   }
@@ -1371,8 +1384,8 @@ async function action(name, el) {
     S.preview = null;
     location.hash =
       requested && requested !== ownedCode
-        ? "online?" + new URLSearchParams({ room: requested })
-        : "online";
+        ? "numbers?" + new URLSearchParams({ room: requested })
+        : "numbers";
     render();
     return;
   }
@@ -1392,7 +1405,7 @@ async function action(name, el) {
     S.bot = null;
     try {
       await send("room_join", { code: el.dataset.code });
-      history.replaceState(null, "", location.pathname + "#online");
+      history.replaceState(null, "", location.pathname + "#numbers");
       S.previewCode = "";
       S.preview = null;
       render();
@@ -1494,7 +1507,7 @@ async function action(name, el) {
   if (name === "invite") {
     await send("invite_send", { targetId: el.dataset.id });
     if ($("modal").open) $("modal").close();
-    location.hash = "online";
+    location.hash = "numbers";
     toast("Приглашение отправлено.");
     return;
   }

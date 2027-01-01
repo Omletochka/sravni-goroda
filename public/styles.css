@@ -4060,3 +4060,6 @@ dialog::backdrop {
     font-size: 11px;
   }
 }
+
+/* 3.6: one predictable multiplayer entry. */
+.mp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:28px 0}.mp-card{display:flex;flex-direction:column;padding:28px;min-width:0}.mp-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.mp-card h2{font-size:27px;letter-spacing:-.03em;margin:22px 0 12px}.mp-card p{color:var(--muted);line-height:1.8;flex:1}.mp-actions{display:flex;gap:10px;flex-wrap:wrap;padding-top:22px;margin-top:12px;border-top:1px solid var(--line)}.mp-actions .btn{flex:1;justify-content:center}.mp-note{font-size:13px;color:var(--muted);max-width:780px;line-height:1.8}.mode-card.mode-online p{font-size:14px}.mode-number{line-height:1.5}@media(max-width:700px){.mp-grid{grid-template-columns:1fr}.mp-card{padding:22px}.mp-card h2{font-size:24px}.mp-card-top .tag{font-size:10px}.header nav{overflow:auto;white-space:nowrap}}
