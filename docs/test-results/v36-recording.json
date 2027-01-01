@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "route": {
+    "id": "eiffel-short",
+    "title": "Эйфелева башня",
+    "subtitle": "Юго-восточная сторона башни",
+    "city": "Париж",
+    "country": "Франция",
+    "level": "short",
+    "levelLabel": "Короткий",
+    "meters": 468,
+    "sceneCount": 19,
+    "stageCount": 1,
+    "provider": "panoramax",
+    "captureDate": "2024-09-15",
+    "status": "experimental"
+  },
+  "steps": 18,
+  "objectClicks": [
+    {
+      "stage": 1,
+      "node": "45821cae-cc59-418a-aa67-74d24c102f2e",
+      "panoramaMarkerClicked": true
+    }
+  ],
+  "stages": 1,
+  "reason": "completed",
+  "seconds": 43.9,
+  "errors": [],
+  "method": "Chromium viewport screen recording; all movement via visible turn/forward controls, all objects via green panorama marker and confirmation; no game API completion",
+  "video": "kurier-3.6-polnoe-prohozhdenie.mp4",
+  "durationSeconds": 51.48,
+  "dimensions": [
+    1440,
+    1000
+  ],
+  "framesPerSecond": 25,
+  "convertedWithoutCutsOrSpeedChange": true
+}

@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "checks": [
+    "Guest: 3 home sections, 4 multiplayer cards, mobile/light, number bot answer, solo answer, compare",
+    "capture: real WS bot starts, autonomous moves, human UI interaction and history/exit",
+    "borders: real WS bot starts, autonomous moves, human UI interaction and history/exit",
+    "Numeric humans: UI create, new #numbers link, legacy #online link joins into actual match on both sides, accepted answer",
+    "Courier humans: invitation, roles, text escaping, opt-in fake-device WebRTC, microphone stop, UI move/reload, mobile, leave"
+  ],
+  "errors": [],
+  "accessibility": [
+    {
+      "page": "multiplayer-hub-dark",
+      "violations": []
+    },
+    {
+      "page": "multiplayer-hub-mobile-light",
+      "violations": []
+    },
+    {
+      "page": "capture-setup",
+      "violations": []
+    },
+    {
+      "page": "capture-bot-active",
+      "violations": []
+    },
+    {
+      "page": "borders-setup",
+      "violations": []
+    },
+    {
+      "page": "borders-bot-active",
+      "violations": []
+    },
+    {
+      "page": "courier-human-active",
+      "violations": []
+    },
+    {
+      "page": "navigator-human-active",
+      "violations": []
+    },
+    {
+      "page": "courier-mobile",
+      "violations": []
+    }
+  ]
+}

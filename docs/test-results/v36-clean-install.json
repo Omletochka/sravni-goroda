@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "source": "fresh ZIP extraction",
+  "install": "npm ci --omit=dev",
+  "auditVulnerabilities": 0,
+  "node": "v24.24.0",
+  "healthVersion": "3.6.0",
+  "storage": "sqlite",
+  "localAssets": {
+    "present": 218,
+    "total": 218
+  },
+  "localImageHashes": "218/218 checked with validate-world",
+  "pagesServed": true,
+  "disabledExperiments410": true,
+  "freshRegistration": true,
+  "websocketPracticeNavigator": true,
+  "botCamera": true,
+  "worldBots": [
+    "capture",
+    "borders"
+  ]
+}

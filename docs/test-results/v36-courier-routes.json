@@ -1,0 +1,108 @@
+{
+  "passed": true,
+  "routes": [
+    {
+      "route": "eiffel-short",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 18,
+      "stages": 1,
+      "seconds": 17.0,
+      "passed": true
+    },
+    {
+      "route": "eiffel-medium",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 43,
+      "stages": 2,
+      "seconds": 40.2,
+      "passed": true
+    },
+    {
+      "route": "eiffel-long",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 80,
+      "stages": 2,
+      "seconds": 73.8,
+      "passed": true
+    },
+    {
+      "route": "bir-hakeim-short",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 18,
+      "stages": 1,
+      "seconds": 18.2,
+      "passed": true
+    },
+    {
+      "route": "bir-hakeim-medium",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 42,
+      "stages": 2,
+      "seconds": 40.5,
+      "passed": true
+    },
+    {
+      "route": "bir-hakeim-long",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 83,
+      "stages": 2,
+      "seconds": 90.7,
+      "passed": true
+    },
+    {
+      "route": "alexandre-short",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 18,
+      "stages": 1,
+      "seconds": 18.7,
+      "passed": true
+    },
+    {
+      "route": "alexandre-medium",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 42,
+      "stages": 2,
+      "seconds": 42.7,
+      "passed": true
+    },
+    {
+      "route": "alexandre-long",
+      "role": "courier",
+      "renderer": "WebGL",
+      "transitions": 82,
+      "stages": 2,
+      "seconds": 74.7,
+      "passed": true
+    },
+    {
+      "route": "eiffel-short",
+      "role": "navigator",
+      "renderer": "WebGL",
+      "transitions": 18,
+      "stages": 1,
+      "seconds": 16.0,
+      "passed": true
+    },
+    {
+      "route": "eiffel-short",
+      "role": "courier",
+      "renderer": "flat-fallback",
+      "transitions": 18,
+      "stages": 1,
+      "seconds": 15.0,
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "assetRequests": 492,
+  "assetFailures": [],
+  "execution": "Eight completed route runs plus isolated remaining long route, Navigator and fallback runs. Interrupted partial long-route attempt is excluded."
+}
